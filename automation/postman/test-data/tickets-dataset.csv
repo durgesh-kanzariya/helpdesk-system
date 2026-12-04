@@ -1,0 +1,4 @@
+scenario,title,description,categoryId,subCategoryId
+"Bug Report - Login crash","DDT: Login button crashes on mobile Safari","When tapping login on mobile Safari iOS 17, the application freezes and crashes.",{{categoryId}},{{subCategoryId}}
+"Feature Request - Dark mode","DDT: Support dark mode theme across portal","Provide dark mode support based on system color scheme preferences.",{{categoryId}},{{subCategoryId}}
+"Urgent Hardware - Monitor flickering","DDT: Primary workstation screen keeps flickering","Display randomly turns black for 2-3 seconds several times per hour.",{{categoryId}},{{subCategoryId}}
