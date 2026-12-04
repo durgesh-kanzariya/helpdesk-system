@@ -1,87 +1,67 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../fixtures/test-fixtures';
 
-test.describe.serial('HelpDesk Tickets API - CRUD & Negative Tests', () => {
-  let createdTicketId: number;
-  const uniqueTitle = `Playwright Auto Ticket - ${Date.now()}`;
-
-  test('1. POST /api/Tickets - should successfully create a new ticket', async ({ request }) => {
-    const response = await request.post('/api/Tickets', {
-      data: {
-        title: uniqueTitle,
-        status: 'Open',
-        userId: Number(process.env.DEFAULT_USER_ID) || 1,
-        categoryId: Number(process.env.DEFAULT_CATEGORY_ID) || 1
-      }
-    });
-
-    // Verify status code 201 Created
-    expect(response.status()).toBe(201);
-    expect(response.ok()).toBeTruthy();
-
-    const body = await response.json();
-    expect(body).toHaveProperty('id');
-    expect(body.id).toBeGreaterThan(0);
-    expect(body.title).toBe(uniqueTitle);
-    expect(body.status).toBe('Open');
-
-    // Save ID for subsequent tests in this suite (Request Chaining)
-    createdTicketId = body.id;
-    console.log(`[Playwright API] Created ticket with ID: ${createdTicketId}`);
+test('ticket workflow records history atomically, enforces access, and archives without deletion', async ({ request, userAuth, secondUserAuth, adminAuth }) => {
+  const created = await request.post('/api/tickets', {
+    headers: userAuth.headers,
+    data: { title: 'Workflow ticket', description: 'Initial details', categoryId: 1, subCategoryId: 1, status: 'Resolved', priority: 'Low' }
   });
+  expect(created.status(), await created.text()).toBe(201);
+  const ticket = await created.json();
+  expect(ticket).toMatchObject({ createdByUserId: userAuth.userId, assignedUserId: null, status: 'New', priority: 'High' });
 
-  test('2. GET /api/Tickets - should retrieve all tickets as an array', async ({ request }) => {
-    const response = await request.get('/api/Tickets');
+  expect((await request.get(`/api/tickets/${ticket.id}`, { headers: secondUserAuth.headers })).status()).toBe(404);
+  expect((await request.get('/api/tickets', { headers: secondUserAuth.headers })).status()).toBe(200);
 
-    expect(response.status()).toBe(200);
-    const body = await response.json();
-    expect(Array.isArray(body)).toBeTruthy();
-    expect(body.length).toBeGreaterThan(0);
-  });
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: userAuth.headers, data: { assignedUserId: secondUserAuth.userId } })).status()).toBe(403);
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: userAuth.userId } })).status()).toBe(204);
 
-  test('3. GET /api/Tickets/{id} - should retrieve ticket details by ID', async ({ request }) => {
-    expect(createdTicketId).toBeDefined();
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: userAuth.headers, data: { status: 'InProgress' }
+  })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: userAuth.headers, data: { status: 'Blocked', blockingReason: 'WaitingForThirdParty' }
+  })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: userAuth.headers, data: { status: 'InProgress' }
+  })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/priority`, {
+    headers: userAuth.headers, data: { priority: 'Critical', reason: 'Business impact increased' }
+  })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: userAuth.headers, data: { status: 'Resolved' }
+  })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: userAuth.headers, data: { status: 'Reopened', reason: 'The issue remains' }
+  })).status()).toBe(204);
 
-    const response = await request.get(`/api/Tickets/${createdTicketId}`);
+  const historyResponse = await request.get(`/api/tickets/${ticket.id}/history`, { headers: userAuth.headers });
+  expect(historyResponse.status()).toBe(200);
+  const history = await historyResponse.json();
+  expect(history.map((entry: { eventType: string }) => entry.eventType)).toEqual(expect.arrayContaining([
+    'TicketCreated', 'TicketAssigned', 'StatusChanged', 'TicketBlocked', 'TicketUnblocked', 'PriorityChanged', 'TicketReopened'
+  ]));
+  expect(history).toEqual([...history].sort((a: { occurredAtUtc: string }, b: { occurredAtUtc: string }) =>
+    new Date(a.occurredAtUtc).getTime() - new Date(b.occurredAtUtc).getTime()));
 
-    expect(response.status()).toBe(200);
-    const body = await response.json();
-    expect(body.id).toBe(createdTicketId);
-    expect(body.title).toBe(uniqueTitle);
-  });
+  expect((await request.post(`/api/tickets/${ticket.id}/archive`, { headers: adminAuth.headers, data: { reason: 'Completed' } })).status()).toBe(204);
+  expect((await request.get(`/api/tickets/${ticket.id}`, { headers: adminAuth.headers })).status()).toBe(200);
+  const archived = await request.get('/api/tickets/archived', { headers: adminAuth.headers });
+  expect((await archived.json()).items.some((item: { id: number }) => item.id === ticket.id)).toBeTruthy();
+  expect((await request.get(`/api/tickets/${ticket.id}/history`, { headers: adminAuth.headers })).status()).toBe(200);
+  expect((await request.post(`/api/tickets/${ticket.id}/restore`, { headers: adminAuth.headers })).status()).toBe(204);
+  expect((await request.get(`/api/tickets/${ticket.id}`, { headers: adminAuth.headers })).status()).toBe(200);
+});
 
-  test('4. PUT /api/Tickets/{id} - should update ticket status to Resolved', async ({ request }) => {
-    expect(createdTicketId).toBeDefined();
-
-    const response = await request.put(`/api/Tickets/${createdTicketId}`, {
-      data: {
-        id: createdTicketId,
-        title: `${uniqueTitle} [UPDATED]`,
-        status: 'Resolved',
-        userId: Number(process.env.DEFAULT_USER_ID) || 1,
-        categoryId: Number(process.env.DEFAULT_CATEGORY_ID) || 1
-      }
-    });
-
-    // 204 No Content indicates successful update with no returned body
-    expect(response.status()).toBe(204);
-  });
-
-  test('5. DELETE /api/Tickets/{id} - should delete ticket', async ({ request }) => {
-    expect(createdTicketId).toBeDefined();
-
-    const response = await request.delete(`/api/Tickets/${createdTicketId}`);
-    expect(response.status()).toBe(204);
-
-    // Verify it is indeed gone (404)
-    const verifyResponse = await request.get(`/api/Tickets/${createdTicketId}`);
-    expect(verifyResponse.status()).toBe(404);
-  });
-
-  test('6. GET /api/Tickets/999999 - should return 404 for non-existent ticket', async ({ request }) => {
-    const response = await request.get('/api/Tickets/999999');
-
-    expect(response.status()).toBe(404);
-    const errorText = await response.text();
-    expect(errorText).toContain('Ticket not found');
-  });
+test('approval waiting blocks are admin-only and category changes apply the subcategory default', async ({ request, adminAuth, userAuth }) => {
+  const ticketResponse = await request.post('/api/tickets', { headers: userAuth.headers,
+    data: { title: 'Approval ticket', description: 'Approval', categoryId: 1, subCategoryId: 1 } });
+  expect(ticketResponse.status()).toBe(201);
+  const ticket = await ticketResponse.json();
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: userAuth.userId } })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: userAuth.headers,
+    data: { status: 'Blocked', blockingReason: 'WaitingForApproval' } })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: userAuth.headers, data: { status: 'InProgress' } })).status()).toBe(403);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: adminAuth.headers, data: { status: 'InProgress' } })).status()).toBe(409);
+  expect((await request.post(`/api/tickets/${ticket.id}/approve`, { headers: userAuth.headers })).status()).toBe(403);
+  expect((await request.post(`/api/tickets/${ticket.id}/approve`, { headers: adminAuth.headers })).status()).toBe(204);
 });

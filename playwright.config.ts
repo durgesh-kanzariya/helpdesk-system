@@ -1,14 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import * as dotenv from 'dotenv';
 
 // Load environment variables from .env file
 dotenv.config();
+
+// Workers inherit this run ID so they share the same temporary credential file.
+process.env.HELPDESK_TEST_RUN_ID ??= randomBytes(16).toString('hex');
+
+// The host writes the one-run Admin credentials here and deletes them in global teardown.
+process.env.HELPDESK_TEST_CREDENTIALS_FILE = join(
+  tmpdir(),
+  `helpdesk-playwright-${process.env.HELPDESK_TEST_RUN_ID}.json`
+);
+
+const testBaseUrl = 'http://127.0.0.1:5121';
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
   testDir: './automation/playwright/tests',
+  globalTimeout: 5 * 60 * 1000,
+  globalSetup: './automation/playwright/global-setup.mjs',
   /* Maximum time one test can run for. */
   timeout: 30 * 1000,
   expect: {
@@ -30,7 +46,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')` or `request.get('/api')`. */
-    baseURL: process.env.BASE_URL || 'https://localhost:7089',
+    baseURL: testBaseUrl,
 
     /* Ignore HTTPS certificate errors (essential for localhost development certificates) */
     ignoreHTTPSErrors: true,
