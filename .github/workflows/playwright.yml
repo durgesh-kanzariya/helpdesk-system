@@ -17,21 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: HelpDeskDB
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -d HelpDeskDB"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
-
     env:
       ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=HelpDeskDB;Username=postgres;Password=postgres
 
@@ -39,8 +24,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client (psql)
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install & start PostgreSQL 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18 postgresql-client-18
+          sudo systemctl stop postgresql || true
+          for ver in $(pg_lsclusters -h | awk '{print $1}' | sort -u); do
+            if [ "$ver" != "18" ]; then
+              sudo pg_dropcluster --stop "$ver" main || true
+            fi
+          done
+          sudo sed -i 's/^port = .*/port = 5432/' /etc/postgresql/18/main/postgresql.conf
+          sudo systemctl start postgresql@18-main
+          sudo -u postgres psql -p 5432 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres createdb -p 5432 HelpDeskDB
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -53,6 +52,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Install dotnet-ef & restore backend
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.*
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          dotnet restore backend/HelpDeskSystem.csproj
 
       - name: Install npm dependencies
         run: npm ci
