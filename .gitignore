@@ -85,3 +85,10 @@ bld/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ------------------------------------------
+# 8. Local Docs & Build Caches
+# ------------------------------------------
+FRONTEND_ARCHITECTURE_PLAN.md
+docs/
+*.tsbuildinfo
