@@ -3,11 +3,6 @@
 # ==========================================
 
 # ------------------------------------------
-# 1. QA Documentation (Excluded as requested)
-# ------------------------------------------
-docs/
-
-# ------------------------------------------
 # 2. Node.js & NPM Dependencies
 # ------------------------------------------
 node_modules/
@@ -20,9 +15,13 @@ package-lock.json.bak
 # 3. Environment & Secret Configs
 # ------------------------------------------
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.env
+**/appsettings.Local.json
+**/appsettings.*.local.json
+*.secrets.json
+secrets/
 
 # ------------------------------------------
 # 4. QA Automation Reports & Artifacts
@@ -38,6 +37,16 @@ playwright/.cache/
 # ------------------------------------------
 .postman/
 postman/
+!postman/
+postman/*
+!postman/collections/
+postman/collections/*
+!postman/collections/HelpDesk System API .NET/
+postman/collections/HelpDesk System API .NET/*
+!postman/collections/HelpDesk System API .NET/HelpDesk System API.postman_collection.json
+!postman/environments/
+postman/environments/*
+!postman/environments/HelpDesk Local .NET.postman_environment.json
 
 # ------------------------------------------
 # 6. .NET / C# Build & Compiler Outputs
