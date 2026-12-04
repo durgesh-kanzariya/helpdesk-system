@@ -1,0 +1,73 @@
+using HelpDeskSystem.Contracts;
+using HelpDeskSystem.Data;
+using HelpDeskSystem.Models;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace HelpDeskSystem.Services;
+
+public sealed class CatalogService(HelpDeskDbContext db)
+{
+    public async Task<int> FindSubcategoryCategoryAsync(int id, CancellationToken ct) =>
+        await db.SubCategories.Where(s => s.Id == id).Select(s => (int?)s.CategoryId).FirstOrDefaultAsync(ct)
+        ?? throw new ApiException(404, "Subcategory not found.");
+    public async Task<object> ListCategoriesAsync(bool admin, CancellationToken ct) => await db.Categories.AsNoTracking()
+        .Where(c => admin || c.IsActive).OrderBy(c => c.Name)
+        .Select(c => new { c.Id, c.Name, c.IsActive, c.CreatedAtUtc, c.UpdatedAtUtc }).ToListAsync(ct);
+
+    public async Task<object> GetCategoryAsync(int id, bool admin, CancellationToken ct)
+    {
+        var c = await db.Categories.AsNoTracking().Where(x => x.Id == id && (admin || x.IsActive))
+            .Select(x => new { x.Id, x.Name, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc }).FirstOrDefaultAsync(ct);
+        return c ?? throw new ApiException(404, "Category not found.");
+    }
+
+    public async Task<object> SaveCategoryAsync(int? id, string name, CancellationToken ct)
+    {
+        name = name.Trim(); if (name.Length == 0) throw new ApiException(400, "Category name is required.");
+        var normalized = name.ToUpperInvariant();
+        if (await db.Categories.AnyAsync(c => c.NormalizedName == normalized && c.Id != (id ?? 0), ct))
+            throw new ApiException(409, "A category with this name already exists.");
+        var item = id.HasValue ? await db.Categories.FindAsync([id.Value], ct) : new Category();
+        if (item is null) throw new ApiException(404, "Category not found.");
+        item.Name = name; item.NormalizedName = normalized; item.UpdatedAtUtc = DateTime.UtcNow;
+        if (!id.HasValue) db.Categories.Add(item);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { throw new ApiException(409, "A category with this name already exists."); }
+        return new { item.Id, item.Name, item.IsActive, item.CreatedAtUtc, item.UpdatedAtUtc };
+    }
+
+    public async Task SetCategoryActiveAsync(int id, bool active, CancellationToken ct)
+    { var x = await db.Categories.FindAsync([id], ct) ?? throw new ApiException(404, "Category not found."); x.IsActive = active; x.UpdatedAtUtc = DateTime.UtcNow; await db.SaveChangesAsync(ct); }
+
+    public async Task<object> ListSubcategoriesAsync(int categoryId, bool admin, CancellationToken ct)
+    {
+        if (!await db.Categories.AnyAsync(c => c.Id == categoryId && (admin || c.IsActive), ct)) throw new ApiException(404, "Category not found.");
+        return await db.SubCategories.AsNoTracking().Where(s => s.CategoryId == categoryId && (admin || s.IsActive))
+            .OrderBy(s => s.Name).Select(s => new { s.Id, s.CategoryId, s.Name, s.DefaultPriority, s.IsActive, s.CreatedAtUtc, s.UpdatedAtUtc }).ToListAsync(ct);
+    }
+
+    public async Task<object> SaveSubcategoryAsync(int categoryId, int? id, SubCategoryWriteRequest request, CancellationToken ct)
+    {
+        _ = await db.Categories.FindAsync([categoryId], ct) ?? throw new ApiException(404, "Category not found.");
+        var x = id.HasValue ? await db.SubCategories.FindAsync([id.Value], ct) : new SubCategory { CategoryId = categoryId };
+        if (x is null) throw new ApiException(404, "Subcategory not found.");
+        if (x.CategoryId != categoryId) throw new ApiException(400, "Subcategory cannot be moved to another category.");
+        var priority = request.DefaultPriority ?? x.DefaultPriority ?? Priorities.Medium;
+        if (!Priorities.All.Contains(priority)) throw new ApiException(400, "Invalid default priority.");
+        x.Name = request.Name.Trim(); x.NormalizedName = x.Name.ToUpperInvariant(); x.DefaultPriority = priority; x.UpdatedAtUtc = DateTime.UtcNow;
+        if (x.Name.Length == 0) throw new ApiException(400, "Subcategory name is required.");
+        if (await db.SubCategories.AnyAsync(s => s.CategoryId == categoryId && s.NormalizedName == x.NormalizedName && s.Id != (id ?? 0), ct))
+            throw new ApiException(409, "A subcategory with this name already exists in this category.");
+        if (!id.HasValue) db.SubCategories.Add(x);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { throw new ApiException(409, "A subcategory with this name already exists in this category."); }
+        return new { x.Id, x.CategoryId, x.Name, x.DefaultPriority, x.IsActive, x.CreatedAtUtc, x.UpdatedAtUtc };
+    }
+
+    public async Task SetSubcategoryActiveAsync(int id, bool active, CancellationToken ct)
+    { var x = await db.SubCategories.FindAsync([id], ct) ?? throw new ApiException(404, "Subcategory not found."); x.IsActive = active; x.UpdatedAtUtc = DateTime.UtcNow; await db.SaveChangesAsync(ct); }
+
+    public async Task SetDefaultPriorityAsync(int id, string priority, CancellationToken ct)
+    { if (!Priorities.All.Contains(priority)) throw new ApiException(400, "Invalid default priority."); var x = await db.SubCategories.FindAsync([id], ct) ?? throw new ApiException(404, "Subcategory not found."); x.DefaultPriority = priority; x.UpdatedAtUtc = DateTime.UtcNow; await db.SaveChangesAsync(ct); }
+}

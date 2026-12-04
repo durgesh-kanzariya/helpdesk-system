@@ -1,82 +1,80 @@
-﻿using HelpDeskSystem.Models;
+using System.Security.Claims;
+using HelpDeskSystem.Contracts;
 using HelpDeskSystem.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HelpDeskSystem.Controllers
+namespace HelpDeskSystem.Controllers;
+
+[ApiController, Route("api/tickets"), Authorize]
+public sealed class TicketsController(TicketWorkflowService service) : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class TicketsController : ControllerBase
+    [HttpGet]
+    public Task<PageResponse<TicketResponse>> List([FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? status = null,
+        [FromQuery] string? priority = null, [FromQuery] int? categoryId = null, [FromQuery] int? subCategoryId = null,
+        [FromQuery] int? assigneeId = null, [FromQuery] DateTime? fromUtc = null, [FromQuery] DateTime? toUtc = null, CancellationToken ct = default) =>
+        ListCore(null, page, pageSize, status, priority, categoryId, subCategoryId, assigneeId, fromUtc, toUtc, false, ct);
+
+    [HttpGet("my-requests")]
+    public Task<PageResponse<TicketResponse>> Mine([FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        ListCore("mine", page, pageSize, null, null, null, null, null, null, null, false, ct);
+
+    [HttpGet("assigned-to-me")]
+    public Task<PageResponse<TicketResponse>> Assigned([FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        ListCore("assigned", page, pageSize, null, null, null, null, null, null, null, false, ct);
+
+    [HttpGet("archived"), Authorize(Roles = "Admin")]
+    public Task<PageResponse<TicketResponse>> Archived([FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        ListCore(null, page, pageSize, null, null, null, null, null, null, null, true, ct);
+
+    [HttpGet("{id:int}")]
+    public Task<TicketResponse> Get(int id, CancellationToken ct) => service.GetAsync(id, CurrentUserId, IsAdmin, ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Create(TicketCreateRequest request, CancellationToken ct)
+    { var result = await service.CreateAsync(request, CurrentUserId, ct); return CreatedAtAction(nameof(Get), new { id = result.Id }, result); }
+
+    [HttpPatch("{id:int}/details")]
+    public async Task<IActionResult> Details(int id, TicketDetailsRequest request, CancellationToken ct)
+    { await service.UpdateDetailsAsync(id, request, CurrentUserId, IsAdmin, ct); return NoContent(); }
+
+    [HttpPatch("{id:int}/assignment"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Assignment(int id, TicketAssignmentRequest request, CancellationToken ct)
+    { await service.AssignAsync(id, request.AssignedUserId, CurrentUserId, ct); return NoContent(); }
+
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> Status(int id, TicketStatusRequest request, CancellationToken ct)
+    { await service.ChangeStatusAsync(id, request, CurrentUserId, IsAdmin, ct); return NoContent(); }
+
+    [HttpPatch("{id:int}/priority")]
+    public async Task<IActionResult> Priority(int id, TicketPriorityRequest request, CancellationToken ct)
+    { await service.ChangePriorityAsync(id, request, CurrentUserId, IsAdmin, ct); return NoContent(); }
+
+    [HttpPatch("{id:int}/category")]
+    public async Task<IActionResult> Category(int id, TicketCategoryRequest request, CancellationToken ct)
+    { await service.ChangeCategoryAsync(id, request, CurrentUserId, IsAdmin, ct); return NoContent(); }
+
+    [HttpPost("{id:int}/approve"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Approve(int id, CancellationToken ct)
+    { await service.ApproveAsync(id, CurrentUserId, ct); return NoContent(); }
+
+    [HttpPost("{id:int}/archive"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Archive(int id, TicketReasonRequest request, CancellationToken ct)
+    { await service.ArchiveAsync(id, CurrentUserId, request.Reason, false, ct); return NoContent(); }
+
+    [HttpPost("{id:int}/restore"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Restore(int id, CancellationToken ct)
+    { await service.ArchiveAsync(id, CurrentUserId, null, true, ct); return NoContent(); }
+
+    [HttpGet("{id:int}/history")]
+    public Task<IReadOnlyList<HistoryResponse>> History(int id, CancellationToken ct) => service.HistoryAsync(id, CurrentUserId, IsAdmin, ct);
+
+    private Task<PageResponse<TicketResponse>> ListCore(string? view, int page, int pageSize, string? status, string? priority, int? categoryId,
+        int? subCategoryId, int? assigneeId, DateTime? fromUtc, DateTime? toUtc, bool archived, CancellationToken ct)
     {
-        private readonly ITicketService _service;
-
-        public TicketsController(ITicketService service)
-        {
-            _service = service;
-        }
-
-        // GET: api/tickets
-        [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var tickets = await _service.GetAllTicketsAsync();
-
-            return Ok(tickets);
-        }
-
-        // GET: api/tickets/1
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
-        {
-            var ticket = await _service.GetTicketByIdAsync(id);
-
-            if (ticket == null)
-            {
-                return NotFound("Ticket not found");
-            }
-
-            return Ok(ticket);
-        }
-
-        // POST: api/tickets
-        [HttpPost]
-        public async Task<IActionResult> Create(Ticket ticket)
-        {
-            var createdTicket = await _service.CreateTicketAsync(ticket);
-
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = createdTicket.Id },
-                createdTicket
-            );
-        }
-
-        // PUT: api/tickets/1
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, Ticket ticket)
-        {
-            var updated = await _service.UpdateTicketAsync(id, ticket);
-
-            if (!updated)
-            {
-                return NotFound("Ticket not found");
-            }
-
-            return NoContent();
-        }
-
-        // DELETE: api/tickets/1
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            var deleted = await _service.DeleteTicketAsync(id);
-
-            if (!deleted)
-            {
-                return NotFound("Ticket not found");
-            }
-
-            return NoContent();
-        }
+        if (page < 1 || pageSize is < 1 or > 100) throw new ApiException(400, "Page must be positive and pageSize must be between 1 and 100.");
+        return service.ListAsync(CurrentUserId, IsAdmin, view, page, pageSize, status, priority, categoryId, subCategoryId, assigneeId, fromUtc, toUtc, archived, ct);
     }
+    private int CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+    private bool IsAdmin => User.IsInRole("Admin");
 }
