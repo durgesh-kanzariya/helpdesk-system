@@ -90,6 +90,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
             const isExact =
               item.href === '/dashboard' ||
+              item.href === '/requester' ||
+              item.href === '/assignee' ||
               item.href === '/admin' ||
               hasSubItem;
 

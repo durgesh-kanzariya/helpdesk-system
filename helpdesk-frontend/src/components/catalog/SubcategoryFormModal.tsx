@@ -21,7 +21,7 @@ const PRIORITY_OPTIONS: { value: TicketPriority; label: string }[] = [
 interface SubcategoryFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (name: string, priority: TicketPriority) => Promise<void>;
+  onSubmit: (name: string, priority: TicketPriority, description: string | null) => Promise<void>;
   parentCategory: CategoryWithSubcategories | null;
   initialData?: SubCategoryDto | null;
   isPending: boolean;
@@ -40,6 +40,7 @@ export const SubcategoryFormModal: React.FC<SubcategoryFormModalProps> = ({
   onClearServerError,
 }) => {
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TicketPriority>('Medium');
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -48,6 +49,7 @@ export const SubcategoryFormModal: React.FC<SubcategoryFormModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setName(initialData?.name || '');
+      setDescription(initialData?.description || '');
       setPriority((initialData?.defaultPriority as TicketPriority) || 'Medium');
       setLocalError(null);
       if (onClearServerError) onClearServerError();
@@ -68,7 +70,7 @@ export const SubcategoryFormModal: React.FC<SubcategoryFormModalProps> = ({
 
     setLocalError(null);
     if (onClearServerError) onClearServerError();
-    await onSubmit(trimmed, priority);
+    await onSubmit(trimmed, priority, description.trim() || null);
   };
 
   const activeError = localError || serverError;
@@ -98,6 +100,13 @@ export const SubcategoryFormModal: React.FC<SubcategoryFormModalProps> = ({
           maxLength={120}
           required
           autoFocus
+        />
+        <Input
+          label="Description (Optional)"
+          placeholder="Short description of what this subcategory covers"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={1000}
         />
         <Select
           label="Default Ticket Priority"

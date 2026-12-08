@@ -22,7 +22,12 @@ export const PublicRoute: React.FC<PublicRouteProps> = ({ children }) => {
 
   if (isAuthenticated && user) {
     // Authenticated users are redirected to their designated dashboard
-    const destination = user.role === 'Admin' ? '/admin' : '/dashboard';
+    const destination =
+      user.role === 'Admin'
+        ? '/admin'
+        : user.role === 'Assignee'
+        ? '/assignee'
+        : '/requester';
     return <Navigate to={destination} replace />;
   }
 

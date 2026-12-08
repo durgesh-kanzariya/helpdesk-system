@@ -15,6 +15,10 @@ import {
   TicketCategoryRequest,
   TicketDetailsRequest,
   TicketReasonRequest,
+  CommentResponse,
+  CreateCommentRequest,
+  AttachmentResponse,
+  AdminReportResponse,
 } from '../types';
 
 /**
@@ -435,5 +439,80 @@ export function useRestoreTicket() {
       queryClient.invalidateQueries({ queryKey: ticketKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: ticketKeys.history(id) });
     },
+  });
+}
+
+export function useRejectApproval() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { id: number; reason: string }>({
+    mutationFn: ({ id, reason }) => ticketsApi.rejectApproval(id, reason),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.detail(variables.id) });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.history(variables.id) });
+    },
+  });
+}
+
+export function useSetScheduledVisit() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { id: number; scheduledVisitDateUtc: string | null }>({
+    mutationFn: ({ id, scheduledVisitDateUtc }) =>
+      ticketsApi.setScheduledVisit(id, scheduledVisitDateUtc),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.detail(variables.id) });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.history(variables.id) });
+    },
+  });
+}
+
+export function useTicketComments(id: number | undefined, enabled: boolean = true) {
+  return useQuery<CommentResponse[], Error>({
+    queryKey: ['tickets', id, 'comments'],
+    queryFn: () => ticketsApi.getComments(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useAddComment() {
+  const queryClient = useQueryClient();
+  return useMutation<CommentResponse, Error, { id: number; payload: CreateCommentRequest }>({
+    mutationFn: ({ id, payload }) => ticketsApi.addComment(id, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['tickets', variables.id, 'comments'] });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.detail(variables.id) });
+    },
+  });
+}
+
+export function useTicketAttachments(id: number | undefined, enabled: boolean = true) {
+  return useQuery<AttachmentResponse[], Error>({
+    queryKey: ['tickets', id, 'attachments'],
+    queryFn: () => ticketsApi.getAttachments(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useAddAttachment() {
+  const queryClient = useQueryClient();
+  return useMutation<AttachmentResponse, Error, { id: number; file: File }>({
+    mutationFn: ({ id, file }) => ticketsApi.addAttachment(id, file),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['tickets', variables.id, 'attachments'] });
+      queryClient.invalidateQueries({ queryKey: ticketKeys.detail(variables.id) });
+    },
+  });
+}
+
+export function useAdminReport() {
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  return useQuery<AdminReportResponse, Error>({
+    queryKey: ['tickets', 'admin-report'],
+    queryFn: () => ticketsApi.getAdminReport(),
+    enabled: isAuthenticated && !isAuthLoading && user?.role === 'Admin',
   });
 }

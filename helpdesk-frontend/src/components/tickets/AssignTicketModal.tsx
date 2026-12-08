@@ -49,14 +49,23 @@ export const AssignTicketModal: React.FC<AssignTicketModalProps> = ({
     }
   }, [isOpen, ticket.assignedUserId]);
 
-  const employeeOptions: SelectOption[] = assignableEmployees.map((emp) => ({
-    value: String(emp.id),
-    label: `${emp.name} (${emp.email})${
-      emp.openAssignedTicketsCount > 0
-        ? ` — ${emp.openAssignedTicketsCount} open task${emp.openAssignedTicketsCount === 1 ? '' : 's'}`
-        : ' — Available'
-    }`,
-  }));
+  const employeeOptions: SelectOption[] = assignableEmployees
+    .filter(
+      (emp) =>
+        emp.id !== ticket.createdByUserId &&
+        (emp.assignedCategoryIds?.includes(ticket.categoryId) ?? false)
+    )
+    .map((emp) => {
+      const count = emp.openAssignedTicketsCount ?? emp.activeAssignments ?? 0;
+      return {
+        value: String(emp.id),
+        label: `${emp.name} (${emp.email})${
+          count > 0
+            ? ` — ${count} open task${count === 1 ? '' : 's'}`
+            : ' — Available'
+        }`,
+      };
+    });
 
   const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();

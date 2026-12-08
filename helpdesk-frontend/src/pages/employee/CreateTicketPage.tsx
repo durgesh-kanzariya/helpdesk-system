@@ -10,8 +10,9 @@ import { Spinner } from '../../components/common/Spinner';
 import { Alert } from '../../components/common/Alert';
 import { useCatalogTree } from '../../hooks/useCatalog';
 import { useCreateTicket } from '../../hooks/useTickets';
+import { ticketsApi } from '../../api/ticketsApi';
 import { extractErrorMessage } from '../../utils/errorExtractor';
-import { ArrowLeft, Send, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Send, Sparkles, AlertCircle, RefreshCw, Paperclip, X } from 'lucide-react';
 
 export const CreateTicketPage: React.FC = () => {
   const navigate = useNavigate();
@@ -36,6 +37,9 @@ export const CreateTicketPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<string>('');
+  const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isUploadingFiles, setIsUploadingFiles] = useState(false);
 
   // 4. Validation and error state
   const [formErrors, setFormErrors] = useState<{
@@ -43,6 +47,7 @@ export const CreateTicketPage: React.FC = () => {
     description?: string;
     category?: string;
     subcategory?: string;
+    customFields?: Record<string, string>;
   }>({});
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -91,7 +96,13 @@ export const CreateTicketPage: React.FC = () => {
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newCatId = e.target.value;
     setSelectedCategoryId(newCatId);
-    setFormErrors((prev) => ({ ...prev, category: undefined, subcategory: undefined }));
+    setCustomFields({});
+    setFormErrors((prev) => ({
+      ...prev,
+      category: undefined,
+      subcategory: undefined,
+      customFields: undefined,
+    }));
     const newCat = activeCategories.find((c) => String(c.id) === newCatId);
     if (newCat && newCat.subcategories.length > 0) {
       setSelectedSubCategoryId(String(newCat.subcategories[0]?.id));
@@ -137,6 +148,17 @@ export const CreateTicketPage: React.FC = () => {
       errors.subcategory = 'The selected subcategory does not belong to the category.';
     }
 
+    const schema = selectedCategory?.fieldSchema || [];
+    const customFieldErrors: Record<string, string> = {};
+    for (const field of schema) {
+      if (field.required && !(customFields[field.key] || '').trim()) {
+        customFieldErrors[field.key] = `${field.label} is required.`;
+      }
+    }
+    if (Object.keys(customFieldErrors).length > 0) {
+      errors.customFields = customFieldErrors;
+    }
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -150,12 +172,32 @@ export const CreateTicketPage: React.FC = () => {
     }
 
     try {
+      const schema = selectedCategory?.fieldSchema || [];
+      const payloadCustomFields: Record<string, string> = {};
+      for (const field of schema) {
+        const val = (customFields[field.key] || '').trim();
+        if (val) payloadCustomFields[field.key] = val;
+      }
+
       const newTicket = await createTicketMutation.mutateAsync({
         title: title.trim(),
         description: description.trim(),
         categoryId: parseInt(selectedCategoryId, 10),
         subCategoryId: parseInt(selectedSubCategoryId, 10),
+        customFields: Object.keys(payloadCustomFields).length > 0 ? payloadCustomFields : undefined,
       });
+
+      if (selectedFiles.length > 0) {
+        setIsUploadingFiles(true);
+        for (const file of selectedFiles) {
+          try {
+            await ticketsApi.addAttachment(newTicket.id, file);
+          } catch {
+            // Ticket is already created; user can retry failed attachment on detail page
+          }
+        }
+        setIsUploadingFiles(false);
+      }
 
       // Navigate to the newly created ticket's detail view
       navigate(`/requests/${newTicket.id}`);
@@ -246,6 +288,7 @@ export const CreateTicketPage: React.FC = () => {
       {!isLoading && !isError && activeCategories.length > 0 && (
         <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
           <Input
+            data-testid="create-ticket-title"
             label="Ticket Subject"
             placeholder="Brief summary of the technical issue or service request"
             value={title}
@@ -263,6 +306,7 @@ export const CreateTicketPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select
+              data-testid="create-ticket-category"
               label="Service Category"
               value={selectedCategoryId}
               onChange={handleCategoryChange}
@@ -273,6 +317,7 @@ export const CreateTicketPage: React.FC = () => {
               helperText="Top-level organizational department"
             />
             <Select
+              data-testid="create-ticket-subcategory"
               label="Specific Subcategory"
               value={selectedSubCategoryId}
               onChange={handleSubCategoryChange}
@@ -283,6 +328,40 @@ export const CreateTicketPage: React.FC = () => {
               helperText="Specific service item requested"
             />
           </div>
+
+          {/* Category-Specific Dynamic Fields (e.g. Building, Floor, Room) */}
+          {selectedCategory?.fieldSchema && selectedCategory.fieldSchema.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                {selectedCategory.name} Details
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {selectedCategory.fieldSchema.map((field) => (
+                  <Input
+                    key={field.key}
+                    label={field.label}
+                    required={field.required}
+                    value={customFields[field.key] || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCustomFields((prev) => ({ ...prev, [field.key]: val }));
+                      if (formErrors.customFields?.[field.key]) {
+                        setFormErrors((prev) => ({
+                          ...prev,
+                          customFields: {
+                            ...prev.customFields,
+                            [field.key]: '',
+                          },
+                        }));
+                      }
+                    }}
+                    error={formErrors.customFields?.[field.key] || undefined}
+                    disabled={createTicketMutation.isPending}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Dynamic Priority Inheritance Preview Banner */}
           {selectedSubCategory && (
@@ -298,6 +377,7 @@ export const CreateTicketPage: React.FC = () => {
           )}
 
           <Textarea
+            data-testid="create-ticket-description"
             label="Detailed Description"
             placeholder="Include step-by-step reproduction instructions, affected equipment serial numbers, or error messages..."
             value={description}
@@ -314,27 +394,86 @@ export const CreateTicketPage: React.FC = () => {
             helperText={`${description.length}/10,000 characters. Markdown or plain text formatting supported.`}
           />
 
+          {/* Optional Supporting Attachments */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700">
+                Supporting Attachments (Optional)
+              </span>
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                <span>Attach Files</span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.docx,.xlsx"
+                  className="hidden"
+                  disabled={createTicketMutation.isPending || isUploadingFiles}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = '';
+                    if (files.length > 0) {
+                      setSelectedFiles((prev) => [...prev, ...files]);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Attach photos, screenshots, or documents (max 5 MB each; .png, .jpg, .webp, .pdf, .txt, .docx, .xlsx).
+            </p>
+            {selectedFiles.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {selectedFiles.map((file, idx) => (
+                  <div
+                    key={`${file.name}-${idx}`}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
+                  >
+                    <span className="text-slate-700 truncate">
+                      {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-slate-400 hover:text-rose-600 p-0.5"
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
             <Button
               type="button"
               variant="outline"
               onClick={() => navigate('/requests')}
-              disabled={createTicketMutation.isPending}
+              disabled={createTicketMutation.isPending || isUploadingFiles}
             >
               Cancel
             </Button>
             <Button
+              data-testid="create-ticket-submit"
               type="submit"
-              disabled={createTicketMutation.isPending}
+              disabled={createTicketMutation.isPending || isUploadingFiles}
               leftIcon={
-                createTicketMutation.isPending ? (
+                createTicketMutation.isPending || isUploadingFiles ? (
                   <Spinner size="sm" className="text-white" />
                 ) : (
                   <Send className="w-4 h-4" />
                 )
               }
             >
-              {createTicketMutation.isPending ? 'Submitting...' : 'Submit Request'}
+              {isUploadingFiles
+                ? 'Uploading Attachments...'
+                : createTicketMutation.isPending
+                ? 'Submitting...'
+                : 'Submit Request'}
             </Button>
           </div>
         </form>

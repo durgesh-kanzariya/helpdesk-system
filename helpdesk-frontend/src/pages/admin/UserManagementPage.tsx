@@ -1,11 +1,85 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable, Column } from '../../components/common/DataTable';
 import { Badge } from '../../components/common/Badge';
-import { mockUsers } from '../../mockData';
-import { AdminUserResponse } from '../../types';
+import { Button } from '../../components/common/Button';
+import { Alert } from '../../components/common/Alert';
+import { Modal } from '../../components/common/Modal';
+import {
+  useUsers,
+  useUpdateUserRole,
+  useSetUserActive,
+  useUpdateUserCategories,
+} from '../../hooks/useUsers';
+import { useCatalogTree } from '../../hooks/useCatalog';
+import { AdminUserResponse, UserRole } from '../../types';
+import { extractErrorMessage } from '../../utils/errorExtractor';
+import { Tags } from 'lucide-react';
 
 export const UserManagementPage: React.FC = () => {
+  const { data: usersPage, isLoading, isError, error, refetch } = useUsers(1, 100);
+  const { data: catalogTree } = useCatalogTree();
+  const updateRoleMutation = useUpdateUserRole();
+  const setActiveMutation = useSetUserActive();
+  const updateCategoriesMutation = useUpdateUserCategories();
+
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [categoryModalUser, setCategoryModalUser] = useState<AdminUserResponse | null>(null);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+
+  const users = usersPage?.items || [];
+  const categories = catalogTree || [];
+
+  const handleRoleChange = async (userId: number, role: UserRole) => {
+    setActionError(null);
+    try {
+      await updateRoleMutation.mutateAsync({ userId, role });
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    }
+  };
+
+  const handleToggleActive = async (user: AdminUserResponse) => {
+    setActionError(null);
+    try {
+      await setActiveMutation.mutateAsync({ userId: user.id, isActive: !user.isActive });
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    }
+  };
+
+  const openCategoryModal = (user: AdminUserResponse) => {
+    setActionError(null);
+    setCategoryModalUser(user);
+    setSelectedCategoryIds(user.assignedCategoryIds || []);
+  };
+
+  const toggleCategoryId = (categoryId: number) => {
+    setSelectedCategoryIds((prev) =>
+      prev.includes(categoryId) ? prev.filter((id) => id !== categoryId) : [...prev, categoryId]
+    );
+  };
+
+  const handleSaveCategories = async () => {
+    if (!categoryModalUser) return;
+    setActionError(null);
+    try {
+      await updateCategoriesMutation.mutateAsync({
+        userId: categoryModalUser.id,
+        categoryIds: selectedCategoryIds,
+      });
+      setCategoryModalUser(null);
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    }
+  };
+
+  const getRoleBadgeVariant = (role: UserRole) => {
+    if (role === 'Admin') return 'purple';
+    if (role === 'Assignee') return 'info';
+    return 'primary';
+  };
+
   const columns: Column<AdminUserResponse>[] = [
     {
       header: 'User Account',
@@ -15,34 +89,88 @@ export const UserManagementPage: React.FC = () => {
           <div className="text-xs text-slate-400 mt-0.5">{user.email}</div>
         </div>
       ),
-      className: 'w-72',
     },
     {
-      header: 'Assigned Role',
+      header: 'Role',
       cell: (user) => (
-        <Badge variant={user.role === 'Admin' ? 'purple' : 'primary'} size="sm">
-          {user.role}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={getRoleBadgeVariant(user.role)} size="sm">
+            {user.role}
+          </Badge>
+          <select
+            aria-label={`Role for ${user.name}`}
+            value={user.role}
+            onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
+            disabled={updateRoleMutation.isPending}
+            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
+          >
+            <option value="Requester">Requester</option>
+            <option value="Assignee">Assignee</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
       ),
-      className: 'w-32',
     },
     {
-      header: 'Account Status',
-      cell: (user) => (
-        <Badge variant={user.isActive ? 'success' : 'default'} size="sm" dot>
-          {user.isActive ? 'Active' : 'Inactive'}
-        </Badge>
-      ),
-      className: 'w-32',
+      header: 'Assigned Categories',
+      cell: (user) => {
+        if (user.role !== 'Assignee') {
+          return <span className="text-xs text-slate-400">—</span>;
+        }
+        const assignedNames = categories
+          .filter((c) => user.assignedCategoryIds?.includes(c.id))
+          .map((c) => c.name);
+        return (
+          <div className="flex items-center gap-2 flex-wrap">
+            {assignedNames.length > 0 ? (
+              assignedNames.map((name) => (
+                <Badge key={name} variant="default" size="sm">
+                  {name}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-xs text-amber-600">Unassigned</span>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openCategoryModal(user)}
+              leftIcon={<Tags className="w-3 h-3" />}
+            >
+              Configure
+            </Button>
+          </div>
+        );
+      },
     },
     {
-      header: 'Active Assigned Tickets',
+      header: 'Status',
       cell: (user) => (
-        <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1 rounded border border-slate-200">
-          {user.openAssignedTicketsCount} open {user.openAssignedTicketsCount === 1 ? 'ticket' : 'tickets'}
-        </span>
+        <div className="flex items-center gap-2">
+          <Badge variant={user.isActive ? 'success' : 'default'} size="sm" dot>
+            {user.isActive ? 'Active' : 'Inactive'}
+          </Badge>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleToggleActive(user)}
+            disabled={setActiveMutation.isPending}
+          >
+            {user.isActive ? 'Deactivate' : 'Activate'}
+          </Button>
+        </div>
       ),
-      className: 'w-48',
+    },
+    {
+      header: 'Active Tickets',
+      cell: (user) => {
+        const count = user.activeAssignments ?? user.openAssignedTicketsCount ?? 0;
+        return (
+          <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1 rounded border border-slate-200">
+            {count} open
+          </span>
+        );
+      },
     },
   ];
 
@@ -51,22 +179,67 @@ export const UserManagementPage: React.FC = () => {
       <PageHeader
         breadcrumb="Administration Console / Security"
         title="User & Staff Management"
-        description="View employee accounts, assign administrative privileges, and manage account activation status."
+        description="Manage Requester, Assignee, and Admin roles, assign categories to agents, and control account activation."
       />
 
-      {/* Explicit Development Preview Notice */}
-      <div className="flex items-center gap-2.5 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-800">
-        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-        <span>
-          <strong className="font-semibold">Development Preview Data:</strong> User management and role administration APIs (`GET /api/users`, `PATCH /api/users/:id/role`) will connect in Phase 5.
-        </span>
-      </div>
+      {actionError && <Alert variant="error" title="Action failed">{actionError}</Alert>}
 
-      <DataTable
-        columns={columns}
-        data={mockUsers}
-        keyExtractor={(u) => u.id}
-      />
+      {isError ? (
+        <Alert variant="error" title="Unable to load users">
+          <div className="flex items-center justify-between gap-3">
+            <span>{extractErrorMessage(error)}</span>
+            <Button size="sm" variant="outline" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </div>
+        </Alert>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={users}
+          keyExtractor={(u) => u.id}
+          isLoading={isLoading}
+        />
+      )}
+
+      <Modal
+        isOpen={Boolean(categoryModalUser)}
+        onClose={() => setCategoryModalUser(null)}
+        title={`Assign Categories — ${categoryModalUser?.name || ''}`}
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600">
+            Select the categories this Assignee is responsible for handling.
+          </p>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {categories.map((cat) => (
+              <label
+                key={cat.id}
+                className="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 cursor-pointer hover:bg-slate-50"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedCategoryIds.includes(cat.id)}
+                  onChange={() => toggleCategoryId(cat.id)}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>{cat.name}</span>
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setCategoryModalUser(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveCategories}
+              isLoading={updateCategoriesMutation.isPending}
+            >
+              Save Categories
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

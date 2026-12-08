@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { PageResponse, AdminUserResponse } from '../types';
+import { PageResponse, AdminUserResponse, UserRole } from '../types';
 
 /**
  * Users API Service
@@ -15,5 +15,21 @@ export const usersApi = {
       params: { page, pageSize },
     });
     return response.data;
+  },
+
+  async updateRole(userId: number, role: UserRole): Promise<void> {
+    await apiClient.patch(`/api/users/${userId}/role`, { role });
+  },
+
+  async setActive(userId: number, isActive: boolean): Promise<void> {
+    await apiClient.patch(`/api/users/${userId}/active`, { isActive });
+  },
+
+  async updateCategories(userId: number, categoryIds: number[]): Promise<void> {
+    await apiClient.put(`/api/users/${userId}/categories`, { categoryIds });
+  },
+
+  async updateReportingManager(userId: number, reportingManagerId: number | null): Promise<void> {
+    await apiClient.patch(`/api/users/${userId}/manager`, { reportingManagerId });
   },
 };

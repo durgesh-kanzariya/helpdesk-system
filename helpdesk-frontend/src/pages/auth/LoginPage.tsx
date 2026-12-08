@@ -44,29 +44,23 @@ export const LoginPage: React.FC = () => {
 
       // Post-login redirect logic preserving original destination
       const from = (location.state as { from?: Location })?.from?.pathname;
+      const defaultPath =
+        response.user.role === 'Admin'
+          ? '/admin'
+          : response.user.role === 'Assignee'
+          ? '/assignee'
+          : '/requester';
+
       if (from && from !== '/login' && from !== '/register' && from !== '/403' && from !== '/404') {
         if (response.user.role === 'Admin') {
-          // Admin can only be routed to an Admin path; otherwise default to /admin
-          if (from.startsWith('/admin')) {
-            navigate(from, { replace: true });
-          } else {
-            navigate('/admin', { replace: true });
-          }
+          navigate(from.startsWith('/admin') ? from : '/admin', { replace: true });
+        } else if (response.user.role === 'Assignee') {
+          navigate(!from.startsWith('/admin') ? from : '/assignee', { replace: true });
         } else {
-          // Employee can only be routed to non-admin paths; otherwise default to /dashboard
-          if (!from.startsWith('/admin')) {
-            navigate(from, { replace: true });
-          } else {
-            navigate('/dashboard', { replace: true });
-          }
+          navigate(!from.startsWith('/admin') && !from.startsWith('/assigned') && !from.startsWith('/assignee') ? from : '/requester', { replace: true });
         }
       } else {
-        // Default role-based routing
-        if (response.user.role === 'Admin') {
-          navigate('/admin', { replace: true });
-        } else {
-          navigate('/dashboard', { replace: true });
-        }
+        navigate(defaultPath, { replace: true });
       }
     } catch (err: unknown) {
       const friendlyMessage = extractErrorMessage(err);
@@ -104,6 +98,7 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <Input
+              data-testid="login-email"
               label="Work Email"
               type="email"
               placeholder="name@company.com"
@@ -116,6 +111,7 @@ export const LoginPage: React.FC = () => {
             />
 
             <Input
+              data-testid="login-password"
               label="Password"
               type="password"
               placeholder="••••••••"
@@ -129,6 +125,7 @@ export const LoginPage: React.FC = () => {
             />
 
             <Button
+              data-testid="login-submit"
               type="submit"
               className="w-full mt-2"
               isLoading={isSubmitting}

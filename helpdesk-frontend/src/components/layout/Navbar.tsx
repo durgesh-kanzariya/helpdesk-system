@@ -28,6 +28,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 sm:px-6 backdrop-blur">
       <div className="flex items-center gap-3">
         <button
+          data-testid="mobile-menu-button"
           type="button"
           onClick={onOpenMobileSidebar}
           aria-label="Open mobile menu"
@@ -73,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {user.role}
             </Badge>
             <button
+              data-testid="logout-button"
               type="button"
               title="Sign out"
               onClick={handleLogout}

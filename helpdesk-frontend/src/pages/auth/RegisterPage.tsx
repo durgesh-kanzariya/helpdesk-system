@@ -62,8 +62,8 @@ export const RegisterPage: React.FC = () => {
         setEmail('');
         setPassword('');
 
-        // Step 4: Redirect authenticated Employee directly to dashboard
-        navigate('/dashboard', { replace: true });
+        // Step 4: Redirect authenticated Requester directly to Requester dashboard
+        navigate('/requester', { replace: true });
       } catch (loginErr: unknown) {
         // Fallback: Registration succeeded, but automatic login had an issue
         setRegistrationSuccessFallback(true);
@@ -117,6 +117,7 @@ export const RegisterPage: React.FC = () => {
 
               <form onSubmit={handleRegister} className="space-y-4">
                 <Input
+                  data-testid="register-name"
                   label="Full Name"
                   placeholder="e.g. Alex Morgan"
                   value={name}
@@ -128,6 +129,7 @@ export const RegisterPage: React.FC = () => {
                 />
 
                 <Input
+                  data-testid="register-email"
                   label="Corporate Email"
                   type="email"
                   placeholder="name@company.com"
@@ -140,6 +142,7 @@ export const RegisterPage: React.FC = () => {
                 />
 
                 <Input
+                  data-testid="register-password"
                   label="Password"
                   type="password"
                   placeholder="Min 6 characters"
@@ -154,6 +157,7 @@ export const RegisterPage: React.FC = () => {
                 />
 
                 <Button
+                  data-testid="register-submit"
                   type="submit"
                   className="w-full"
                   isLoading={isSubmitting}

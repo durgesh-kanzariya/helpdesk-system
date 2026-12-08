@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useCatalog';
 import {
   CategoryWithSubcategories,
+  CategoryWriteRequest,
   SubCategoryDto,
   TicketPriority,
 } from '../../types/catalog';
@@ -83,19 +84,19 @@ export const CategoriesCatalogPage: React.FC = () => {
     setIsCategoryModalOpen(true);
   };
 
-  const handleSubmitCategory = async (name: string) => {
+  const handleSubmitCategory = async (payload: CategoryWriteRequest) => {
     try {
       if (categoryModalTarget) {
         // Edit existing category
         await updateCategoryMutation.mutateAsync({
           id: categoryModalTarget.id,
-          payload: { name },
+          payload,
         });
-        showToast(`Category renamed to "${name}" successfully.`);
+        showToast(`Category "${payload.name}" updated successfully.`);
       } else {
         // Create new category
-        await createCategoryMutation.mutateAsync({ name });
-        showToast(`Category "${name}" created successfully.`);
+        await createCategoryMutation.mutateAsync(payload);
+        showToast(`Category "${payload.name}" created successfully.`);
       }
       setIsCategoryModalOpen(false);
       setCategoryModalTarget(null);
@@ -156,7 +157,11 @@ export const CategoriesCatalogPage: React.FC = () => {
     setIsSubcategoryModalOpen(true);
   };
 
-  const handleSubmitSubcategory = async (name: string, priority: TicketPriority) => {
+  const handleSubmitSubcategory = async (
+    name: string,
+    priority: TicketPriority,
+    description: string | null
+  ) => {
     if (!subcategoryParentCategory) return;
 
     try {
@@ -164,14 +169,14 @@ export const CategoriesCatalogPage: React.FC = () => {
         // Edit existing subcategory
         await updateSubcategoryMutation.mutateAsync({
           id: subcategoryModalTarget.id,
-          payload: { name, defaultPriority: priority },
+          payload: { name, defaultPriority: priority, description },
         });
         showToast(`Subcategory updated successfully.`);
       } else {
         // Create new subcategory
         await createSubcategoryMutation.mutateAsync({
           categoryId: subcategoryParentCategory.id,
-          payload: { name, defaultPriority: priority },
+          payload: { name, defaultPriority: priority, description },
         });
         showToast(`Subcategory "${name}" created under "${subcategoryParentCategory.name}".`);
       }

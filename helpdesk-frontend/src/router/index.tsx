@@ -1,7 +1,9 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 // Layouts
-import { EmployeeLayout } from '../components/layout/EmployeeLayout';
+import { RolePortalLayout } from '../components/layout/RolePortalLayout';
+import { RequesterLayout } from '../components/layout/RequesterLayout';
+import { AssigneeLayout } from '../components/layout/AssigneeLayout';
 import { AdminLayout } from '../components/layout/AdminLayout';
 
 // Auth Guards
@@ -12,8 +14,9 @@ import { PublicRoute } from '../components/auth/PublicRoute';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 
-// Employee Pages
+// Employee / Requester / Assignee Pages
 import { EmployeeDashboardPage } from '../pages/employee/EmployeeDashboardPage';
+import { AssigneeDashboardPage } from '../pages/employee/AssigneeDashboardPage';
 import { MyRequestsPage } from '../pages/employee/MyRequestsPage';
 import { CreateTicketPage } from '../pages/employee/CreateTicketPage';
 import { AssignedTicketsPage } from '../pages/employee/AssignedTicketsPage';
@@ -61,19 +64,55 @@ export const router = createBrowserRouter([
     ),
   },
 
-  // Employee Portal (Protected: Employee Only)
+  // Requester Portal (Protected: Requester Only)
   {
     element: (
-      <ProtectedRoute allowedRoles={['Employee']}>
-        <EmployeeLayout />
+      <ProtectedRoute allowedRoles={['Requester']}>
+        <RequesterLayout />
       </ProtectedRoute>
     ),
     errorElement: <RouteErrorBoundary />,
     children: [
       {
-        path: '/dashboard',
+        path: '/requester',
         element: <EmployeeDashboardPage />,
       },
+      {
+        path: '/dashboard',
+        element: <Navigate to="/requester" replace />,
+      },
+    ],
+  },
+
+  // Assignee Portal (Protected: Assignee Only)
+  {
+    element: (
+      <ProtectedRoute allowedRoles={['Assignee']}>
+        <AssigneeLayout />
+      </ProtectedRoute>
+    ),
+    errorElement: <RouteErrorBoundary />,
+    children: [
+      {
+        path: '/assignee',
+        element: <AssigneeDashboardPage />,
+      },
+      {
+        path: '/assigned',
+        element: <AssignedTicketsPage />,
+      },
+    ],
+  },
+
+  // Shared Ticket Request Routes (Protected: Requester or Assignee)
+  {
+    element: (
+      <ProtectedRoute allowedRoles={['Requester', 'Assignee']}>
+        <RolePortalLayout />
+      </ProtectedRoute>
+    ),
+    errorElement: <RouteErrorBoundary />,
+    children: [
       {
         path: '/requests',
         element: <MyRequestsPage />,
@@ -85,10 +124,6 @@ export const router = createBrowserRouter([
       {
         path: '/requests/:id',
         element: <TicketDetailPage portal="employee" />,
-      },
-      {
-        path: '/assigned',
-        element: <AssignedTicketsPage />,
       },
     ],
   },

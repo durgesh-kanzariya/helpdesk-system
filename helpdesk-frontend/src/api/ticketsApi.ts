@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { getToken } from '../utils/tokenStorage';
 import {
   PageResponse,
   TicketResponse,
@@ -11,6 +12,10 @@ import {
   TicketCategoryRequest,
   TicketDetailsRequest,
   TicketReasonRequest,
+  CommentResponse,
+  CreateCommentRequest,
+  AttachmentResponse,
+  AdminReportResponse,
 } from '../types';
 
 /**
@@ -124,6 +129,73 @@ export const ticketsApi = {
    */
   async approveTicket(id: number): Promise<void> {
     await apiClient.post(`/api/tickets/${id}/approve`);
+  },
+
+  /**
+   * Reject an approval-blocked ticket with a required reason (Admin only)
+   * Route: POST /api/tickets/:id/reject
+   */
+  async rejectApproval(id: number, reason: string): Promise<void> {
+    await apiClient.post(`/api/tickets/${id}/reject`, { reason });
+  },
+
+  /**
+   * Set or clear scheduled visit date (Admin or Assigned Specialist)
+   * Route: PATCH /api/tickets/:id/scheduled-visit
+   */
+  async setScheduledVisit(id: number, scheduledVisitDateUtc: string | null): Promise<void> {
+    await apiClient.patch(`/api/tickets/${id}/scheduled-visit`, { scheduledVisitDateUtc });
+  },
+
+  async getComments(id: number): Promise<CommentResponse[]> {
+    const response = await apiClient.get<CommentResponse[]>(`/api/tickets/${id}/comments`);
+    return response.data;
+  },
+
+  async addComment(id: number, payload: CreateCommentRequest): Promise<CommentResponse> {
+    const response = await apiClient.post<CommentResponse>(`/api/tickets/${id}/comments`, payload);
+    return response.data;
+  },
+
+  async getAttachments(id: number): Promise<AttachmentResponse[]> {
+    const response = await apiClient.get<AttachmentResponse[]>(`/api/tickets/${id}/attachments`);
+    return response.data;
+  },
+
+  async addAttachment(id: number, file: File): Promise<AttachmentResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = getToken();
+    const baseUrl = (apiClient.defaults.baseURL || '').replace(/\/$/, '');
+    const res = await fetch(`${baseUrl}/api/tickets/${id}/attachments`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || `Upload failed with status ${res.status}`);
+    }
+    return (await res.json()) as AttachmentResponse;
+  },
+
+  async downloadAttachment(id: number, attachmentId: number, fileName: string): Promise<void> {
+    const response = await apiClient.get(`/api/tickets/${id}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
+  async getAdminReport(): Promise<AdminReportResponse> {
+    const response = await apiClient.get<AdminReportResponse>('/api/tickets/reports');
+    return response.data;
   },
 
   /**

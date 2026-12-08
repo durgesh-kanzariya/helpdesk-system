@@ -2,7 +2,7 @@
 // 1. Enums & String Literal Unions
 // ==========================================
 
-export type UserRole = 'Employee' | 'Admin';
+export type UserRole = 'Requester' | 'Assignee' | 'Admin';
 
 export type TicketPriority = 'Critical' | 'High' | 'Medium' | 'Low';
 
@@ -23,6 +23,7 @@ export type TicketEventType =
   | 'TicketDetailsUpdated'
   | 'TicketAssigned'
   | 'TicketReassigned'
+  | 'TicketUnassigned'
   | 'TicketBlocked'
   | 'TicketUnblocked'
   | 'StatusChanged'
@@ -31,6 +32,8 @@ export type TicketEventType =
   | 'CategoryChanged'
   | 'SubCategoryChanged'
   | 'ApprovalGranted'
+  | 'ApprovalRejected'
+  | 'ScheduledVisitUpdated'
   | 'TicketArchived'
   | 'TicketRestored';
 
@@ -92,7 +95,11 @@ export interface AdminUserResponse {
   email: string;
   role: UserRole;
   isActive: boolean;
-  openAssignedTicketsCount: number;
+  activeAssignments: number;
+  openAssignedTicketsCount?: number;
+  reportingManagerId?: number | null;
+  reportingManagerName?: string | null;
+  assignedCategoryIds?: number[];
 }
 
 export interface UpdateUserRoleRequest {
@@ -148,6 +155,7 @@ export interface DefaultPriorityRequest {
 
 export interface TicketResponse {
   id: number;
+  referenceCode?: string;
   title: string;
   description: string;
   createdByUserId: number;
@@ -162,6 +170,11 @@ export interface TicketResponse {
   priority: TicketPriority;
   blockingReason: BlockingReason | null;
   blockingNote: string | null;
+  supportsScheduledVisit?: boolean;
+  customFields?: Record<string, string> | null;
+  scheduledVisitDateUtc?: string | null;
+  dueAtUtc?: string;
+  isOverdue?: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
   archivedAtUtc: string | null;
@@ -172,6 +185,8 @@ export interface HistoryResponse {
   ticketId: number;
   actorUserId: number;
   actorName: string;
+  actorEmail?: string;
+  actorRole?: string;
   eventType: TicketEventType | string;
   previousValue: Record<string, unknown> | null;
   newValue: Record<string, unknown> | null;
@@ -179,11 +194,58 @@ export interface HistoryResponse {
   occurredAtUtc: string;
 }
 
+export interface CommentResponse {
+  id: number;
+  ticketId: number;
+  authorUserId: number;
+  authorName: string;
+  authorEmail: string;
+  authorRole: string;
+  body: string;
+  isInternal: boolean;
+  createdAtUtc: string;
+}
+
+export interface CreateCommentRequest {
+  body: string;
+  isInternal?: boolean;
+}
+
+export interface AttachmentResponse {
+  id: number;
+  ticketId: number;
+  uploadedByUserId: number;
+  uploadedByName: string;
+  originalFileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAtUtc: string;
+}
+
+export interface CategoryReportItem {
+  categoryId: number;
+  categoryName: string;
+  totalTickets: number;
+  openTickets: number;
+  overdueTickets: number;
+}
+
+export interface AdminReportResponse {
+  totalTickets: number;
+  unassignedTickets: number;
+  pendingApprovalTickets: number;
+  overdueTickets: number;
+  openTickets: number;
+  resolvedTickets: number;
+  byCategory: CategoryReportItem[];
+}
+
 export interface TicketCreateRequest {
   title: string;
   description: string;
   categoryId: number;
   subCategoryId: number;
+  customFields?: Record<string, string> | null;
 }
 
 export interface TicketDetailsRequest {

@@ -8,7 +8,7 @@ import { TicketStatusBadge } from '../../components/tickets/TicketStatusBadge';
 import { TicketPriorityBadge } from '../../components/tickets/TicketPriorityBadge';
 import { formatDate } from '../../utils/formatters';
 import { extractErrorMessage } from '../../utils/errorExtractor';
-import { useAdminDashboardStats, useAllTickets } from '../../hooks/useTickets';
+import { useAdminDashboardStats, useAdminReport, useAllTickets } from '../../hooks/useTickets';
 import { TicketResponse } from '../../types';
 import {
   FolderGit2,
@@ -21,6 +21,7 @@ import {
   Users,
   RefreshCw,
   AlertCircle,
+  Shield,
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -34,6 +35,8 @@ export const AdminDashboardPage: React.FC = () => {
     error: statsError,
     refetch: refetchStats,
   } = useAdminDashboardStats();
+
+  const { data: adminReport } = useAdminReport();
 
   // 2. Fetch the 5 most recently created organization tickets
   const {
@@ -176,6 +179,62 @@ export const AdminDashboardPage: React.FC = () => {
             subtitle="Successfully closed tickets"
             accentColor="emerald"
           />
+        </div>
+      )}
+
+      {/* Operational Monitoring Alerts (Overdue, Unassigned, Pending Approvals) */}
+      {adminReport && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <SummaryCard
+            title="Unassigned Open"
+            value={adminReport.unassignedTickets}
+            icon={<Users className="w-5 h-5" />}
+            subtitle="Requires assignee allocation"
+            accentColor="amber"
+          />
+          <SummaryCard
+            title="Pending Approvals"
+            value={adminReport.pendingApprovalTickets}
+            icon={<Shield className="w-5 h-5" />}
+            subtitle="Waiting on Admin decision"
+            accentColor="purple"
+          />
+          <SummaryCard
+            title="Overdue SLA"
+            value={adminReport.overdueTickets}
+            icon={<AlertTriangle className="w-5 h-5" />}
+            subtitle="Past category/priority deadline"
+            accentColor="rose"
+          />
+        </div>
+      )}
+
+      {/* Category Breakdown */}
+      {adminReport && adminReport.byCategory.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">Category Volume &amp; SLA Report</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 text-slate-500 uppercase">
+                <tr>
+                  <th className="py-2 pr-4">Category</th>
+                  <th className="py-2 px-4">Total</th>
+                  <th className="py-2 px-4">Open</th>
+                  <th className="py-2 pl-4">Overdue</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {adminReport.byCategory.map((cat) => (
+                  <tr key={cat.categoryId}>
+                    <td className="py-2 pr-4 font-medium text-slate-900">{cat.categoryName}</td>
+                    <td className="py-2 px-4 font-mono text-slate-700">{cat.totalTickets}</td>
+                    <td className="py-2 px-4 font-mono text-slate-700">{cat.openTickets}</td>
+                    <td className="py-2 pl-4 font-mono font-semibold text-rose-600">{cat.overdueTickets}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

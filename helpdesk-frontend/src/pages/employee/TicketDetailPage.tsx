@@ -10,7 +10,33 @@ import { AssignTicketModal } from '../../components/tickets/AssignTicketModal';
 import { formatDate, formatDateTime } from '../../utils/formatters';
 import { extractErrorMessage } from '../../utils/errorExtractor';
 import { cn } from '../../utils/cn';
-import { useTicketDetail, useTicketHistory, isValidTicketId } from '../../hooks/useTickets';
+import { useAuth } from '../../hooks/useAuth';
+import { useCatalogTree } from '../../hooks/useCatalog';
+import {
+  useTicketDetail,
+  useTicketHistory,
+  useTicketComments,
+  useAddComment,
+  useTicketAttachments,
+  useAddAttachment,
+  useChangeStatus,
+  useChangePriority,
+  useChangeCategory,
+  useUpdateDetails,
+  useApproveTicket,
+  useRejectApproval,
+  useSetScheduledVisit,
+  useArchiveTicket,
+  useRestoreTicket,
+  isValidTicketId,
+} from '../../hooks/useTickets';
+import { ticketsApi } from '../../api/ticketsApi';
+import { Modal } from '../../components/common/Modal';
+import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
+import { Textarea } from '../../components/common/Textarea';
+import { Badge } from '../../components/common/Badge';
+import { BlockingReason, TicketPriority, TicketStatus } from '../../types';
 import {
   ArrowLeft,
   Clock,
@@ -25,6 +51,10 @@ import {
   RefreshCw,
   HelpCircle,
   Archive,
+  MessageSquare,
+  Paperclip,
+  Download,
+  Lock,
 } from 'lucide-react';
 
 export interface TicketDetailPageProps {
@@ -115,6 +145,16 @@ function getEventBadgeConfig(eventType: string) {
         label: 'Approval Granted',
         dotColor: 'bg-emerald-500 ring-emerald-300',
       };
+    case 'ApprovalRejected':
+      return {
+        label: 'Approval Rejected',
+        dotColor: 'bg-rose-500 ring-rose-300',
+      };
+    case 'ScheduledVisitUpdated':
+      return {
+        label: 'Scheduled Visit Updated',
+        dotColor: 'bg-cyan-500 ring-cyan-300',
+      };
     case 'TicketArchived':
       return {
         label: 'Ticket Archived',
@@ -136,15 +176,49 @@ function getEventBadgeConfig(eventType: string) {
 export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'employee' }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
-  const isAdminView = portal === 'admin';
-  const backDestination = isAdminView ? '/admin/tickets' : '/requests';
+  const isAdminView = portal === 'admin' || user?.role === 'Admin';
+  const backDestination = isAdminView
+    ? '/admin/tickets'
+    : user?.role === 'Assignee'
+    ? '/assigned'
+    : '/requests';
 
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState<
+    null | 'editDetails' | 'priority' | 'category' | 'block' | 'reopen' | 'reject' | 'visit' | 'archive'
+  >(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [newPriority, setNewPriority] = useState<TicketPriority>('Medium');
+  const [reasonInput, setReasonInput] = useState('');
+  const [blockingReason, setBlockingReason] = useState<BlockingReason>('WaitingForInformation');
+  const [blockingNote, setBlockingNote] = useState('');
+  const [newCategoryId, setNewCategoryId] = useState('');
+  const [newSubCategoryId, setNewSubCategoryId] = useState('');
+  const [visitInput, setVisitInput] = useState('');
+  const [commentBody, setCommentBody] = useState('');
+  const [isInternalComment, setIsInternalComment] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
     variant: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  const { data: catalogTree } = useCatalogTree();
+  const addCommentMutation = useAddComment();
+  const addAttachmentMutation = useAddAttachment();
+  const changeStatusMutation = useChangeStatus();
+  const changePriorityMutation = useChangePriority();
+  const changeCategoryMutation = useChangeCategory();
+  const updateDetailsMutation = useUpdateDetails();
+  const approveMutation = useApproveTicket();
+  const rejectMutation = useRejectApproval();
+  const visitMutation = useSetScheduledVisit();
+  const archiveMutation = useArchiveTicket();
+  const restoreMutation = useRestoreTicket();
 
   // 1. Strict validation: Must be a positive finite integer.
   const isValidId = isValidTicketId(id);
@@ -157,6 +231,14 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
   // Avoids firing a secondary request when ticket is nonexistent or inaccessible.
   const hasValidTicket = ticketQuery.isSuccess && !!ticketQuery.data;
   const historyQuery = useTicketHistory(
+    isValidId && hasValidTicket ? ticketId : undefined,
+    isValidId && hasValidTicket
+  );
+  const commentsQuery = useTicketComments(
+    isValidId && hasValidTicket ? ticketId : undefined,
+    isValidId && hasValidTicket
+  );
+  const attachmentsQuery = useTicketAttachments(
     isValidId && hasValidTicket ? ticketId : undefined,
     isValidId && hasValidTicket
   );
@@ -351,9 +433,55 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
   const ticket = ticketQuery.data;
   const history = historyQuery.data || [];
 
+  const isArchived = !!ticket.archivedAtUtc;
+  const canWork = !isArchived && (user?.role === 'Admin' || ticket.assignedUserId === user?.id);
+  const canEditDetails =
+    !isArchived &&
+    (user?.role === 'Admin' || (ticket.createdByUserId === user?.id && ticket.status === 'New'));
+  const canReopen =
+    !isArchived &&
+    ticket.status === 'Resolved' &&
+    (user?.role === 'Admin' || ticket.createdByUserId === user?.id);
+  const canApproveOrReject =
+    !isArchived &&
+    user?.role === 'Admin' &&
+    ticket.status === 'Blocked' &&
+    ticket.blockingReason === 'WaitingForApproval' &&
+    ticket.createdByUserId !== user?.id;
+
+  const activeCategories = (catalogTree || [])
+    .filter((c) => c.isActive)
+    .map((c) => ({ ...c, subcategories: c.subcategories.filter((s) => s.isActive) }))
+    .filter((c) => c.subcategories.length > 0);
+
+  const runAction = async (fn: () => Promise<void>, successMessage: string) => {
+    setModalError(null);
+    try {
+      await fn();
+      setActiveModal(null);
+      setReasonInput('');
+      setBlockingNote('');
+      setNotification({ variant: 'success', message: successMessage });
+    } catch (err) {
+      const msg = extractErrorMessage(err);
+      if (activeModal) {
+        setModalError(msg);
+      } else {
+        setNotification({ variant: 'error', message: msg });
+      }
+    }
+  };
+
+  const handleQuickStatus = async (status: TicketStatus) => {
+    await runAction(
+      () => changeStatusMutation.mutateAsync({ id: ticket.id, payload: { status } }),
+      `Ticket moved to ${status}.`
+    );
+  };
+
   const breadcrumbText = isAdminView
-    ? `Administration Console / Tickets / #${ticket.id}`
-    : `Employee Workspace / My Requests / #${ticket.id}`;
+    ? `Administration Console / Tickets / ${ticket.referenceCode || `#${ticket.id}`}`
+    : `Workspace / Requests / ${ticket.referenceCode || `#${ticket.id}`}`;
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -391,11 +519,36 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
               <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wide">
                 Issue Description
               </h2>
-              <span className="font-mono text-xs text-slate-400">ID #{ticket.id}</span>
+              <div className="flex items-center gap-2">
+                {ticket.isOverdue && (
+                  <Badge variant="danger" size="sm">
+                    Overdue
+                  </Badge>
+                )}
+                <span className="font-mono text-xs font-semibold text-slate-500">
+                  {ticket.referenceCode || `#${ticket.id}`}
+                </span>
+              </div>
             </div>
             <div className="text-slate-800 text-sm leading-relaxed whitespace-pre-wrap bg-slate-50/60 p-4 rounded-lg border border-slate-100">
               {ticket.description}
             </div>
+
+            {ticket.customFields && Object.keys(ticket.customFields).length > 0 && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                <div className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+                  {ticket.categoryName} Details
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  {Object.entries(ticket.customFields).map(([key, val]) => (
+                    <div key={key}>
+                      <span className="text-slate-400 capitalize block">{key}</span>
+                      <span className="font-semibold text-slate-800">{val}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {ticket.status === 'Blocked' && (
               <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800 flex items-start gap-2.5">
@@ -477,8 +630,16 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                           {formatDateTime(item.occurredAtUtc)}
                         </span>
                       </div>
-                      <div className="text-slate-500 text-xs mt-0.5">
-                        By <span className="font-medium text-slate-700">{item.actorName}</span>
+                      <div className="text-slate-500 text-xs mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span>By <span className="font-medium text-slate-700">{item.actorName}</span></span>
+                        {item.actorRole && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {item.actorRole}
+                          </span>
+                        )}
+                        {item.actorEmail && (
+                          <span className="text-[11px] text-slate-400">({item.actorEmail})</span>
+                        )}
                       </div>
 
                       {item.reason && (
@@ -510,6 +671,157 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+
+          {/* Comments & Internal Notes */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-slate-400" /> Comments &amp; Communication
+              </h2>
+            </div>
+
+            <div className="space-y-3">
+              {(commentsQuery.data || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No comments yet.</p>
+              ) : (
+                (commentsQuery.data || []).map((c) => (
+                  <div
+                    key={c.id}
+                    className={cn(
+                      'rounded-lg border p-3 text-xs space-y-1',
+                      c.isInternal
+                        ? 'bg-amber-50/70 border-amber-200'
+                        : 'bg-slate-50/70 border-slate-200'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-slate-900">{c.authorName}</span>
+                        <Badge variant="default" size="sm">{c.authorRole}</Badge>
+                        <span className="text-slate-400">({c.authorEmail})</span>
+                        {c.isInternal && (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            <Lock className="w-2.5 h-2.5" /> Internal Note
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        {formatDateTime(c.createdAtUtc)}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">{c.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {!isArchived && (
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <Textarea
+                  label="Add a Comment"
+                  placeholder="Write a message or update..."
+                  value={commentBody}
+                  onChange={(e) => setCommentBody(e.target.value)}
+                  rows={3}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  {canWork ? (
+                    <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isInternalComment}
+                        onChange={(e) => setIsInternalComment(e.target.checked)}
+                        className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                      />
+                      <span>Internal Note (hidden from requester)</span>
+                    </label>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    size="sm"
+                    isLoading={addCommentMutation.isPending}
+                    disabled={!commentBody.trim()}
+                    onClick={() =>
+                      runAction(async () => {
+                        await addCommentMutation.mutateAsync({
+                          id: ticket.id,
+                          payload: { body: commentBody.trim(), isInternal: canWork && isInternalComment },
+                        });
+                        setCommentBody('');
+                        setIsInternalComment(false);
+                      }, 'Comment posted.')
+                    }
+                  >
+                    Post Comment
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Attachments */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                <Paperclip className="w-4 h-4 text-slate-400" /> Attachments
+              </h2>
+              {!isArchived && (
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  <span>{addAttachmentMutation.isPending ? 'Uploading...' : 'Upload File'}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    disabled={addAttachmentMutation.isPending}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setAttachmentError(null);
+                      try {
+                        await addAttachmentMutation.mutateAsync({ id: ticket.id, file });
+                        setNotification({ variant: 'success', message: `Uploaded "${file.name}".` });
+                      } catch (err) {
+                        setAttachmentError(extractErrorMessage(err));
+                      }
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+
+            {attachmentError && <Alert variant="error">{attachmentError}</Alert>}
+
+            {(attachmentsQuery.data || []).length === 0 ? (
+              <p className="text-xs text-slate-500">No attachments uploaded.</p>
+            ) : (
+              <div className="space-y-2">
+                {(attachmentsQuery.data || []).map((att) => (
+                  <div
+                    key={att.id}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-800">{att.originalFileName}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {Math.max(1, Math.round(att.sizeBytes / 1024))} KB &bull; Uploaded by {att.uploadedByName} on {formatDateTime(att.uploadedAtUtc)}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Download className="w-3.5 h-3.5" />}
+                      onClick={() =>
+                        ticketsApi.downloadAttachment(ticket.id, att.id, att.originalFileName)
+                      }
+                    >
+                      Download
+                    </Button>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -596,6 +908,56 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                 </span>
               </div>
 
+              {ticket.dueAtUtc && (
+                <div>
+                  <span className="text-slate-400 flex items-center gap-1.5 mb-1">
+                    <Clock className="w-3.5 h-3.5" /> SLA Deadline
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={cn('font-medium', ticket.isOverdue ? 'text-rose-600' : 'text-slate-800')}>
+                      {formatDateTime(ticket.dueAtUtc)}
+                    </span>
+                    {ticket.isOverdue && (
+                      <Badge variant="danger" size="sm">Overdue</Badge>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {ticket.supportsScheduledVisit && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-slate-400 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" /> Scheduled Visit
+                    </span>
+                    {canWork && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setVisitInput(
+                            ticket.scheduledVisitDateUtc
+                              ? new Date(ticket.scheduledVisitDateUtc).toISOString().slice(0, 16)
+                              : ''
+                          );
+                          setActiveModal('visit');
+                        }}
+                        className="text-[11px] font-medium text-blue-600 hover:underline"
+                      >
+                        {ticket.scheduledVisitDateUtc ? 'Change' : 'Schedule'}
+                      </button>
+                    )}
+                  </div>
+                  <span className="font-medium text-slate-800">
+                    {ticket.scheduledVisitDateUtc ? (
+                      formatDateTime(ticket.scheduledVisitDateUtc)
+                    ) : (
+                      <span className="text-slate-400 italic">Not scheduled</span>
+                    )}
+                  </span>
+                </div>
+              )}
+
               {ticket.archivedAtUtc && (
                 <div>
                   <span className="text-slate-400 flex items-center gap-1.5 mb-1">
@@ -608,54 +970,198 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
               )}
             </div>
 
-            {/* Workflow Action Placeholders Preview */}
+            {/* Workflow Actions */}
             <div className="pt-4 border-t border-slate-100 space-y-2">
               <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                Workflow Actions (Phase 5 Preview)
+                Workflow Actions
               </span>
-              {isAdminView ? (
-                <div className="space-y-1.5">
-                  {ticket.status === 'Blocked' && ticket.blockingReason === 'WaitingForApproval' && (
+
+              <div className="space-y-1.5">
+                {canApproveOrReject && (
+                  <div className="grid grid-cols-2 gap-1.5">
                     <Button
                       variant="primary"
                       size="sm"
                       className="w-full text-xs"
                       leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                      onClick={() => alert('Approval action placeholder (Phase 5).')}
+                      disabled={approveMutation.isPending}
+                      onClick={() =>
+                        runAction(
+                          () => approveMutation.mutateAsync(ticket.id),
+                          'Ticket approved and moved to In Progress.'
+                        )
+                      }
                     >
-                      Approve Ticket
+                      Approve
                     </Button>
-                  )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
+                      onClick={() => {
+                        setModalError(null);
+                        setReasonInput('');
+                        setActiveModal('reject');
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+
+                {canWork && (ticket.status === 'New' || ticket.status === 'Reopened') && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full text-xs"
+                    disabled={changeStatusMutation.isPending}
+                    onClick={() => handleQuickStatus('InProgress')}
+                  >
+                    Start Work (In Progress)
+                  </Button>
+                )}
+
+                {canWork && ticket.status === 'Blocked' && ticket.blockingReason !== 'WaitingForApproval' && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full text-xs"
+                    disabled={changeStatusMutation.isPending}
+                    onClick={() => handleQuickStatus('InProgress')}
+                  >
+                    Unblock &amp; Resume Work
+                  </Button>
+                )}
+
+                {canWork && ticket.status === 'InProgress' && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="w-full text-xs"
+                      disabled={changeStatusMutation.isPending}
+                      onClick={() => handleQuickStatus('Resolved')}
+                    >
+                      Resolve
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={() => {
+                        setModalError(null);
+                        setBlockingReason('WaitingForInformation');
+                        setBlockingNote('');
+                        setActiveModal('block');
+                      }}
+                    >
+                      Block
+                    </Button>
+                  </div>
+                )}
+
+                {canReopen && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full text-xs text-orange-600 border-orange-200 hover:bg-orange-50"
+                    onClick={() => {
+                      setModalError(null);
+                      setReasonInput('');
+                      setActiveModal('reopen');
+                    }}
+                  >
+                    Reopen Ticket
+                  </Button>
+                )}
+
+                {canWork && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={() => {
+                        setModalError(null);
+                        setNewPriority(ticket.priority);
+                        setReasonInput('');
+                        setActiveModal('priority');
+                      }}
+                    >
+                      Priority
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={() => {
+                        setModalError(null);
+                        setNewCategoryId(String(ticket.categoryId));
+                        setNewSubCategoryId(String(ticket.subCategoryId));
+                        setActiveModal('category');
+                      }}
+                    >
+                      Category
+                    </Button>
+                  </div>
+                )}
+
+                {canEditDetails && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="w-full text-xs"
-                    onClick={() => setIsAssignModalOpen(true)}
-                    disabled={!!ticket.archivedAtUtc}
-                    leftIcon={<UserCheck className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      setModalError(null);
+                      setEditTitle(ticket.title);
+                      setEditDescription(ticket.description);
+                      setActiveModal('editDetails');
+                    }}
                   >
-                    {ticket.assignedUserId ? 'Reassign' : 'Assign'}
+                    Edit Details
                   </Button>
+                )}
+
+                {isAdminView && !isArchived && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={() => setIsAssignModalOpen(true)}
+                      leftIcon={<UserCheck className="w-3.5 h-3.5" />}
+                    >
+                      {ticket.assignedUserId ? 'Reassign' : 'Assign'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                      onClick={() => {
+                        setModalError(null);
+                        setReasonInput('');
+                        setActiveModal('archive');
+                      }}
+                    >
+                      Archive Ticket
+                    </Button>
+                  </>
+                )}
+
+                {isAdminView && isArchived && (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
-                    className="w-full text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                    onClick={() => alert('Archive ticket action placeholder (Phase 5).')}
+                    className="w-full text-xs"
+                    disabled={restoreMutation.isPending}
+                    onClick={() =>
+                      runAction(() => restoreMutation.mutateAsync(ticket.id), 'Ticket restored.')
+                    }
                   >
-                    Archive Ticket
+                    Restore Ticket
                   </Button>
-                </div>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full text-xs"
-                  onClick={() => alert('Edit ticket details placeholder (Phase 5).')}
-                  disabled={ticket.status !== 'New'}
-                >
-                  {ticket.status === 'New' ? 'Edit Details' : 'Details Locked (In Progress)'}
-                </Button>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -671,6 +1177,397 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
           }}
         />
       )}
+
+      {/* Edit Details Modal */}
+      <Modal
+        isOpen={activeModal === 'editDetails'}
+        onClose={() => setActiveModal(null)}
+        title="Edit Ticket Details"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Input
+            label="Title"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            maxLength={200}
+            required
+          />
+          <Textarea
+            label="Description"
+            value={editDescription}
+            onChange={(e) => setEditDescription(e.target.value)}
+            rows={5}
+            maxLength={10000}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={updateDetailsMutation.isPending}
+              onClick={() =>
+                runAction(
+                  () =>
+                    updateDetailsMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: { title: editTitle.trim(), description: editDescription.trim() },
+                    }),
+                  'Ticket details updated.'
+                )
+              }
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Change Priority Modal */}
+      <Modal
+        isOpen={activeModal === 'priority'}
+        onClose={() => setActiveModal(null)}
+        title="Change Ticket Priority"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Select
+            label="New Priority"
+            value={newPriority}
+            onChange={(e) => setNewPriority(e.target.value as TicketPriority)}
+            options={[
+              { value: 'Critical', label: 'Critical' },
+              { value: 'High', label: 'High' },
+              { value: 'Medium', label: 'Medium' },
+              { value: 'Low', label: 'Low' },
+            ]}
+          />
+          <Textarea
+            label="Reason (Required)"
+            placeholder="Explain why priority is being changed..."
+            value={reasonInput}
+            onChange={(e) => setReasonInput(e.target.value)}
+            rows={3}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={changePriorityMutation.isPending}
+              onClick={() => {
+                if (!reasonInput.trim()) {
+                  setModalError('A reason is required to change priority.');
+                  return;
+                }
+                runAction(
+                  () =>
+                    changePriorityMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: { priority: newPriority, reason: reasonInput.trim() },
+                    }),
+                  'Ticket priority updated.'
+                );
+              }}
+            >
+              Update Priority
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Change Category Modal */}
+      <Modal
+        isOpen={activeModal === 'category'}
+        onClose={() => setActiveModal(null)}
+        title="Change Category & Subcategory"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Select
+            label="Category"
+            value={newCategoryId}
+            onChange={(e) => {
+              const cid = e.target.value;
+              setNewCategoryId(cid);
+              const cat = activeCategories.find((c) => String(c.id) === cid);
+              setNewSubCategoryId(cat?.subcategories[0] ? String(cat.subcategories[0].id) : '');
+            }}
+            options={activeCategories.map((c) => ({ value: String(c.id), label: c.name }))}
+          />
+          <Select
+            label="Subcategory"
+            value={newSubCategoryId}
+            onChange={(e) => setNewSubCategoryId(e.target.value)}
+            options={(
+              activeCategories.find((c) => String(c.id) === newCategoryId)?.subcategories || []
+            ).map((s) => ({ value: String(s.id), label: `${s.name} (${s.defaultPriority})` }))}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={changeCategoryMutation.isPending}
+              onClick={() =>
+                runAction(
+                  async () => {
+                    await changeCategoryMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: {
+                        categoryId: Number(newCategoryId),
+                        subCategoryId: Number(newSubCategoryId),
+                      },
+                    });
+                    if (user?.role === 'Assignee' && ticket.createdByUserId !== user.id) {
+                      navigate('/assigned', { replace: true });
+                    }
+                  },
+                  'Ticket category updated.'
+                )
+              }
+            >
+              Update Category
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Block Ticket Modal */}
+      <Modal
+        isOpen={activeModal === 'block'}
+        onClose={() => setActiveModal(null)}
+        title="Block Ticket"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Select
+            label="Blocking Reason"
+            value={blockingReason}
+            onChange={(e) => setBlockingReason(e.target.value as BlockingReason)}
+            options={[
+              { value: 'WaitingForInformation', label: 'Waiting for Information' },
+              { value: 'WaitingForApproval', label: 'Waiting for Approval' },
+              { value: 'WaitingForThirdParty', label: 'Waiting for Third Party' },
+            ]}
+          />
+          <Textarea
+            label="Blocking Note (Optional)"
+            placeholder="Additional context..."
+            value={blockingNote}
+            onChange={(e) => setBlockingNote(e.target.value)}
+            rows={3}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={changeStatusMutation.isPending}
+              onClick={() =>
+                runAction(
+                  () =>
+                    changeStatusMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: {
+                        status: 'Blocked',
+                        blockingReason,
+                        blockingNote: blockingNote.trim() || null,
+                      },
+                    }),
+                  'Ticket marked as Blocked.'
+                )
+              }
+            >
+              Confirm Block
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Reopen Modal */}
+      <Modal
+        isOpen={activeModal === 'reopen'}
+        onClose={() => setActiveModal(null)}
+        title="Reopen Resolved Ticket"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Textarea
+            label="Reason (Required)"
+            placeholder="Why does this ticket need to be reopened?"
+            value={reasonInput}
+            onChange={(e) => setReasonInput(e.target.value)}
+            rows={3}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={changeStatusMutation.isPending}
+              onClick={() => {
+                if (!reasonInput.trim()) {
+                  setModalError('A reason is required to reopen a ticket.');
+                  return;
+                }
+                runAction(
+                  () =>
+                    changeStatusMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: { status: 'Reopened', reason: reasonInput.trim() },
+                    }),
+                  'Ticket reopened.'
+                );
+              }}
+            >
+              Reopen
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Reject Approval Modal */}
+      <Modal
+        isOpen={activeModal === 'reject'}
+        onClose={() => setActiveModal(null)}
+        title="Reject Approval"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Textarea
+            label="Rejection Reason (Required)"
+            placeholder="Explain why approval was rejected..."
+            value={reasonInput}
+            onChange={(e) => setReasonInput(e.target.value)}
+            rows={3}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={rejectMutation.isPending}
+              onClick={() => {
+                if (!reasonInput.trim()) {
+                  setModalError('A rejection reason is required.');
+                  return;
+                }
+                runAction(
+                  () =>
+                    rejectMutation.mutateAsync({
+                      id: ticket.id,
+                      reason: reasonInput.trim(),
+                    }),
+                  'Approval rejected and ticket returned to In Progress.'
+                );
+              }}
+            >
+              Reject &amp; Return to In Progress
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Scheduled Visit Modal */}
+      <Modal
+        isOpen={activeModal === 'visit'}
+        onClose={() => setActiveModal(null)}
+        title="Schedule Visit Date"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Input
+            label="Scheduled Visit Date & Time"
+            type="datetime-local"
+            value={visitInput}
+            onChange={(e) => setVisitInput(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            {ticket.scheduledVisitDateUtc && (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      visitMutation.mutateAsync({
+                        id: ticket.id,
+                        scheduledVisitDateUtc: null,
+                      }),
+                    'Scheduled visit cleared.'
+                  )
+                }
+              >
+                Clear
+              </Button>
+            )}
+            <Button
+              isLoading={visitMutation.isPending}
+              onClick={() => {
+                if (!visitInput) {
+                  setModalError('Select a valid date and time.');
+                  return;
+                }
+                runAction(
+                  () =>
+                    visitMutation.mutateAsync({
+                      id: ticket.id,
+                      scheduledVisitDateUtc: new Date(visitInput).toISOString(),
+                    }),
+                  'Scheduled visit updated.'
+                );
+              }}
+            >
+              Save Visit Date
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Archive Modal */}
+      <Modal
+        isOpen={activeModal === 'archive'}
+        onClose={() => setActiveModal(null)}
+        title="Archive Ticket"
+      >
+        <div className="space-y-4">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+          <Textarea
+            label="Reason (Optional)"
+            placeholder="Optional archive reason..."
+            value={reasonInput}
+            onChange={(e) => setReasonInput(e.target.value)}
+            rows={3}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              isLoading={archiveMutation.isPending}
+              onClick={() =>
+                runAction(
+                  () =>
+                    archiveMutation.mutateAsync({
+                      id: ticket.id,
+                      payload: { reason: reasonInput.trim() || null },
+                    }),
+                  'Ticket archived.'
+                )
+              }
+            >
+              Confirm Archive
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

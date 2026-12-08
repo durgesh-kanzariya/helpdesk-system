@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usersApi } from '../api/usersApi';
 import { useAuth } from './useAuth';
-import { PageResponse, AdminUserResponse } from '../types';
+import { PageResponse, AdminUserResponse, UserRole } from '../types';
 
 export const userKeys = {
   all: ['users'] as const,
@@ -25,22 +25,65 @@ export function useUsers(page: number = 1, pageSize: number = 100) {
 }
 
 /**
- * Hook to retrieve active employees assignable to tickets.
- * Strictly excludes:
- * 1. Inactive users (!u.isActive)
- * 2. Non-Employees (u.role !== 'Employee')
- * 3. The currently logged-in Admin (preventing self-assignment)
+ * Hook to retrieve active Assignees eligible to be assigned to tickets.
+ * Excludes inactive users, non-Assignees, and the currently logged-in Admin.
  */
-export function useActiveEmployees(page: number = 1, pageSize: number = 100) {
+export function useActiveAssignees(page: number = 1, pageSize: number = 100) {
   const { user } = useAuth();
   const usersQuery = useUsers(page, pageSize);
 
   const assignableEmployees = (usersQuery.data?.items || []).filter(
-    (u) => u.isActive && u.role === 'Employee' && u.id !== user?.id
+    (u) => u.isActive && u.role === 'Assignee' && u.id !== user?.id
   );
 
   return {
     ...usersQuery,
     assignableEmployees,
   };
+}
+
+export const useActiveEmployees = useActiveAssignees;
+
+export function useUpdateUserRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: number; role: UserRole }) =>
+      usersApi.updateRole(userId, role),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+}
+
+export function useSetUserActive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, isActive }: { userId: number; isActive: boolean }) =>
+      usersApi.setActive(userId, isActive),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+}
+
+export function useUpdateUserCategories() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, categoryIds }: { userId: number; categoryIds: number[] }) =>
+      usersApi.updateCategories(userId, categoryIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+}
+
+export function useUpdateReportingManager() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, reportingManagerId }: { userId: number; reportingManagerId: number | null }) =>
+      usersApi.updateReportingManager(userId, reportingManagerId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
 }

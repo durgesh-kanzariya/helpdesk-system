@@ -11,7 +11,7 @@ export const mockCurrentUserEmployee: AuthUserResponse = {
   id: 102,
   name: "Sarah Jenkins",
   email: "sarah.jenkins@company.test",
-  role: "Employee",
+  role: "Requester",
 };
 
 /** @deprecated Use useAuth().user instead */
@@ -29,30 +29,34 @@ export const mockUsers: AdminUserResponse[] = [
     email: 'admin@helpdesk.com',
     role: 'Admin',
     isActive: true,
+    activeAssignments: 2,
     openAssignedTicketsCount: 2,
   },
   {
     id: 88,
     name: 'Alex Rivera',
     email: 'alex.rivera@company.test',
-    role: 'Employee',
+    role: 'Assignee',
     isActive: true,
+    activeAssignments: 2,
     openAssignedTicketsCount: 2,
   },
   {
     id: 102,
     name: 'Sarah Jenkins',
     email: 'sarah.jenkins@company.test',
-    role: 'Employee',
+    role: 'Assignee',
     isActive: true,
+    activeAssignments: 2,
     openAssignedTicketsCount: 2,
   },
   {
     id: 105,
     name: 'Marcus Vance',
     email: 'marcus.v@company.test',
-    role: 'Employee',
+    role: 'Requester',
     isActive: false,
+    activeAssignments: 0,
     openAssignedTicketsCount: 0,
   },
 ];
