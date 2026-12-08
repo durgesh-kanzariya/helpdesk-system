@@ -4,6 +4,6 @@ namespace HelpDeskSystem.Contracts.Users;
 
 public sealed class UpdateUserRoleRequest
 {
-    [Required, RegularExpression("^(Admin|Employee)$")]
+    [Required, RegularExpression("^(Admin|Requester|Assignee)$")]
     public string Role { get; init; } = "";
 }

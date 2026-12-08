@@ -55,4 +55,18 @@ public sealed class UsersController : ControllerBase
             _ => NotFound()
         };
     }
+
+    [HttpPut("{id:int}/categories")]
+    public async Task<IActionResult> UpdateCategories(int id, UpdateUserCategoriesRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _service.UpdateAssignedCategoriesAsync(id, request.CategoryIds, cancellationToken);
+        return result == UserManagementResult.Updated ? NoContent() : NotFound();
+    }
+
+    [HttpPatch("{id:int}/manager")]
+    public async Task<IActionResult> UpdateReportingManager(int id, UpdateUserManagerRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _service.UpdateReportingManagerAsync(id, request.ReportingManagerId, cancellationToken);
+        return result == UserManagementResult.Updated ? NoContent() : NotFound();
+    }
 }

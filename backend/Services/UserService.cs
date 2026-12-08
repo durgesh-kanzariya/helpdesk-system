@@ -21,17 +21,35 @@ public sealed class UserService : IUserService
         var query = _context.Users.AsNoTracking().OrderBy(user => user.Id);
         var total = await query.CountAsync(cancellationToken);
         var users = await query.Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(user => new AdminUserResponse(user.Id, user.Name, user.Email, user.Role, user.IsActive,
-                _context.Tickets.Count(ticket => ticket.AssignedUserId == user.Id && ticket.ArchivedAtUtc == null)))
+            .Select(user => new AdminUserResponse(
+                user.Id,
+                user.Name,
+                user.Email,
+                user.Role,
+                user.IsActive,
+                _context.Tickets.Count(ticket => ticket.AssignedUserId == user.Id && ticket.ArchivedAtUtc == null),
+                user.ReportingManagerId,
+                user.ReportingManager != null ? user.ReportingManager.Name : null,
+                user.AssignedCategories.Select(ac => ac.CategoryId).ToList()))
             .ToListAsync(cancellationToken);
         return new(users, page, pageSize, total);
     }
 
     public async Task<AdminUserResponse?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        var user = await _context.Users.AsNoTracking()
-            .FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
-        return user is null ? null : ToResponse(user);
+        return await _context.Users.AsNoTracking()
+            .Where(candidate => candidate.Id == id)
+            .Select(user => new AdminUserResponse(
+                user.Id,
+                user.Name,
+                user.Email,
+                user.Role,
+                user.IsActive,
+                _context.Tickets.Count(ticket => ticket.AssignedUserId == user.Id && ticket.ArchivedAtUtc == null),
+                user.ReportingManagerId,
+                user.ReportingManager != null ? user.ReportingManager.Name : null,
+                user.AssignedCategories.Select(ac => ac.CategoryId).ToList()))
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<UserManagementResult> UpdateRoleAsync(
@@ -39,7 +57,7 @@ public sealed class UserService : IUserService
         string role,
         CancellationToken cancellationToken = default)
     {
-        if (role is not (Roles.Admin or Roles.Employee))
+        if (!Roles.All.Contains(role))
         {
             return UserManagementResult.NotFound;
         }
@@ -61,6 +79,16 @@ public sealed class UserService : IUserService
         }
 
         user.Role = role;
+        if (role != Roles.Assignee)
+        {
+            var existingCategories = await _context.AssigneeCategories
+                .Where(ac => ac.UserId == id)
+                .ToListAsync(cancellationToken);
+            if (existingCategories.Count > 0)
+            {
+                _context.AssigneeCategories.RemoveRange(existingCategories);
+            }
+        }
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return UserManagementResult.Updated;
@@ -90,6 +118,59 @@ public sealed class UserService : IUserService
         user.IsActive = isActive;
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return UserManagementResult.Updated;
+    }
+
+    public async Task<UserManagementResult> UpdateAssignedCategoriesAsync(
+        int id,
+        IReadOnlyList<int> categoryIds,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .Include(u => u.AssignedCategories)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user is null) return UserManagementResult.NotFound;
+        if (user.Role != Roles.Assignee)
+            throw new ApiException(400, "Categories can only be assigned to users with the Assignee role.");
+
+        var distinctIds = categoryIds.Distinct().ToList();
+        if (distinctIds.Count > 0)
+        {
+            var validCount = await _context.Categories.CountAsync(c => distinctIds.Contains(c.Id), cancellationToken);
+            if (validCount != distinctIds.Count)
+                throw new ApiException(400, "One or more selected categories do not exist.");
+        }
+
+        _context.AssigneeCategories.RemoveRange(user.AssignedCategories);
+        foreach (var categoryId in distinctIds)
+        {
+            _context.AssigneeCategories.Add(new AssigneeCategory { UserId = id, CategoryId = categoryId });
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return UserManagementResult.Updated;
+    }
+
+    public async Task<UserManagementResult> UpdateReportingManagerAsync(
+        int id,
+        int? managerId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user is null) return UserManagementResult.NotFound;
+
+        if (managerId.HasValue)
+        {
+            if (managerId.Value == id)
+                throw new ApiException(400, "A user cannot be their own reporting manager.");
+
+            var managerExists = await _context.Users.AnyAsync(u => u.Id == managerId.Value && u.IsActive, cancellationToken);
+            if (!managerExists)
+                throw new ApiException(400, "The selected reporting manager does not exist or is inactive.");
+        }
+
+        user.ReportingManagerId = managerId;
+        await _context.SaveChangesAsync(cancellationToken);
         return UserManagementResult.Updated;
     }
 

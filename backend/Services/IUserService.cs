@@ -18,4 +18,8 @@ public interface IUserService
     Task<UserManagementResult> UpdateRoleAsync(int id, string role, CancellationToken cancellationToken = default);
 
     Task<UserManagementResult> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default);
+
+    Task<UserManagementResult> UpdateAssignedCategoriesAsync(int id, IReadOnlyList<int> categoryIds, CancellationToken cancellationToken = default);
+
+    Task<UserManagementResult> UpdateReportingManagerAsync(int id, int? managerId, CancellationToken cancellationToken = default);
 }

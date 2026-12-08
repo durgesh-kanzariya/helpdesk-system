@@ -6,10 +6,13 @@ namespace HelpDeskSystem.Data;
 public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<AssigneeCategory> AssigneeCategories => Set<AssigneeCategory>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<SubCategory> SubCategories => Set<SubCategory>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketHistory> TicketHistory => Set<TicketHistory>();
+    public DbSet<TicketComment> TicketComments => Set<TicketComment>();
+    public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,13 +24,23 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
             e.Property(x => x.NormalizedEmail).HasMaxLength(320).IsRequired();
             e.Property(x => x.PasswordHash).IsRequired();
             e.Property(x => x.Role).HasMaxLength(16).IsRequired();
-            e.ToTable(t => t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('Employee', 'Admin')"));
+            e.ToTable(t => t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('Requester', 'Assignee', 'Admin')"));
+            e.HasOne(x => x.ReportingManager).WithMany(x => x.DirectReports).HasForeignKey(x => x.ReportingManagerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<AssigneeCategory>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.CategoryId });
+            e.HasOne(x => x.User).WithMany(x => x.AssignedCategories).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Category).WithMany(x => x.Assignees).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<Category>(e =>
         {
             e.HasIndex(x => x.NormalizedName).IsUnique();
             e.Property(x => x.Name).HasMaxLength(120).IsRequired();
             e.Property(x => x.NormalizedName).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.FieldSchemaJson).HasColumnType("jsonb");
+            e.Property(x => x.SlaHoursJson).HasColumnType("jsonb");
         });
         modelBuilder.Entity<SubCategory>(e =>
         {
@@ -35,17 +48,21 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
             e.HasAlternateKey(x => new { x.CategoryId, x.Id });
             e.Property(x => x.Name).HasMaxLength(120).IsRequired();
             e.Property(x => x.NormalizedName).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(1000);
             e.Property(x => x.DefaultPriority).HasMaxLength(16).IsRequired();
             e.ToTable(t => t.HasCheckConstraint("CK_SubCategories_DefaultPriority", "\"DefaultPriority\" IN ('Critical', 'High', 'Medium', 'Low')"));
             e.HasOne(x => x.Category).WithMany(x => x.SubCategories).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<Ticket>(e =>
         {
+            e.Property(x => x.ReferenceCode).HasMaxLength(32).IsRequired();
+            e.HasIndex(x => x.ReferenceCode).IsUnique();
             e.Property(x => x.Title).HasMaxLength(200).IsRequired();
             e.Property(x => x.Description).HasMaxLength(10000).IsRequired();
             e.Property(x => x.Status).HasMaxLength(16).IsRequired();
             e.Property(x => x.Priority).HasMaxLength(16).IsRequired();
             e.Property(x => x.BlockingReason).HasMaxLength(32);
+            e.Property(x => x.CustomFieldsJson).HasColumnType("jsonb");
             e.HasIndex(x => new { x.CreatedByUserId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.AssignedUserId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.Status, x.CreatedAtUtc });
@@ -77,6 +94,22 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
             e.HasOne(x => x.Ticket).WithMany(x => x.History).HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ActorUser).WithMany(x => x.HistoryEntries).HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<TicketComment>(e =>
+        {
+            e.Property(x => x.Body).HasMaxLength(5000).IsRequired();
+            e.HasIndex(x => new { x.TicketId, x.CreatedAtUtc, x.Id });
+            e.HasOne(x => x.Ticket).WithMany(x => x.Comments).HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.AuthorUser).WithMany().HasForeignKey(x => x.AuthorUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<TicketAttachment>(e =>
+        {
+            e.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired();
+            e.Property(x => x.StoredFileName).HasMaxLength(128).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(128).IsRequired();
+            e.HasIndex(x => new { x.TicketId, x.UploadedAtUtc });
+            e.HasOne(x => x.Ticket).WithMany(x => x.Attachments).HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     public override int SaveChanges()
@@ -93,13 +126,13 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
 
     private void ApplyTimestamps()
     {
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State == EntityState.Added)
             {
                 foreach (var name in new[] { "CreatedAtUtc", "OccurredAtUtc" })
-                    if (entry.Metadata.FindProperty(name) is not null && (DateTime)entry.Property(name).CurrentValue! == default)
+                    if (entry.Metadata.FindProperty(name) is not null && (DateTimeOffset)entry.Property(name).CurrentValue! == default)
                         entry.Property(name).CurrentValue = now;
                 if (entry.Metadata.FindProperty("UpdatedAtUtc") is not null) entry.Property("UpdatedAtUtc").CurrentValue = now;
             }

@@ -1,8 +1,10 @@
 using HelpDeskSystem.Contracts.Auth;
+using HelpDeskSystem.Models;
 using HelpDeskSystem.Services;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HelpDeskSystem.Controllers;
 
@@ -29,9 +31,12 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status423Locked)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var result = await _authService.LoginAsync(request, cancellationToken);
@@ -53,7 +58,7 @@ public sealed class AuthController : ControllerBase
             id,
             User.FindFirstValue(ClaimTypes.Name) ?? "",
             User.FindFirstValue(ClaimTypes.Email) ?? "",
-            User.FindFirstValue(ClaimTypes.Role) ?? "Employee");
+            User.FindFirstValue(ClaimTypes.Role) ?? Roles.Requester);
 
         return Ok(user);
     }
