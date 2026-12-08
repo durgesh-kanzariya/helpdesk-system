@@ -1,6 +1,8 @@
 using HelpDeskSystem.Data;
 using HelpDeskSystem.Models;
 using HelpDeskSystem.Services;
+using HelpDeskSystem.Validators;
+using FluentValidation;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -10,6 +12,8 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 LoadRootDotEnv();
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +31,11 @@ var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<Jw
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<FluentValidationFilter>();
+});
+builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 builder.Services.AddProblemDetails();
 var dataProtectionKeyDirectory = builder.Configuration["DataProtection:KeyDirectory"];
 if (!string.IsNullOrWhiteSpace(dataProtectionKeyDirectory))
@@ -40,6 +48,9 @@ builder.Services.AddDbContext<HelpDeskDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<TicketWorkflowService>();
+builder.Services.AddScoped<AutoAssignmentService>();
+builder.Services.AddScoped<IEmailNotificationService, SmtpEmailNotificationService>();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -100,6 +111,20 @@ builder.Services
     });
 
 builder.Services.AddOpenApi();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var permitLimit = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") ? 100 : 15;
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
 
 var app = builder.Build();
 
@@ -111,7 +136,7 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = exception.StatusCode;
         await Results.Problem(statusCode: exception.StatusCode, title: exception.StatusCode switch
         {
-            400 => "Invalid request", 403 => "Forbidden", 404 => "Not found", 409 => "Conflict", _ => "Request failed"
+            400 => "Invalid request", 403 => "Forbidden", 404 => "Not found", 409 => "Conflict", 423 => "Account locked", _ => "Request failed"
         }, detail: exception.Message, instance: context.Request.Path).ExecuteAsync(context);
     }
     catch (Microsoft.EntityFrameworkCore.DbUpdateException exception) when
@@ -135,10 +160,25 @@ app.Use(async (context, next) =>
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "HelpDesk API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["X-XSS-Protection"] = "0";
+    await next();
+});
 
 app.UseCors("Frontend");
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
