@@ -12,7 +12,7 @@ public sealed class TicketsController(TicketWorkflowService service) : Controlle
     [HttpGet]
     public Task<PageResponse<TicketResponse>> List([FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? status = null,
         [FromQuery] string? priority = null, [FromQuery] int? categoryId = null, [FromQuery] int? subCategoryId = null,
-        [FromQuery] int? assigneeId = null, [FromQuery] DateTime? fromUtc = null, [FromQuery] DateTime? toUtc = null, CancellationToken ct = default) =>
+        [FromQuery] int? assigneeId = null, [FromQuery] DateTimeOffset? fromUtc = null, [FromQuery] DateTimeOffset? toUtc = null, CancellationToken ct = default) =>
         ListCore(null, page, pageSize, status, priority, categoryId, subCategoryId, assigneeId, fromUtc, toUtc, false, ct);
 
     [HttpGet("my-requests")]
@@ -58,6 +58,14 @@ public sealed class TicketsController(TicketWorkflowService service) : Controlle
     public async Task<IActionResult> Approve(int id, CancellationToken ct)
     { await service.ApproveAsync(id, CurrentUserId, ct); return NoContent(); }
 
+    [HttpPost("{id:int}/reject"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Reject(int id, TicketRejectRequest request, CancellationToken ct)
+    { await service.RejectApprovalAsync(id, CurrentUserId, request.Reason, ct); return NoContent(); }
+
+    [HttpPatch("{id:int}/scheduled-visit")]
+    public async Task<IActionResult> ScheduledVisit(int id, TicketScheduledVisitRequest request, CancellationToken ct)
+    { await service.SetScheduledVisitAsync(id, request.ScheduledVisitDateUtc, CurrentUserId, IsAdmin, ct); return NoContent(); }
+
     [HttpPost("{id:int}/archive"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Archive(int id, TicketReasonRequest request, CancellationToken ct)
     { await service.ArchiveAsync(id, CurrentUserId, request.Reason, false, ct); return NoContent(); }
@@ -69,8 +77,32 @@ public sealed class TicketsController(TicketWorkflowService service) : Controlle
     [HttpGet("{id:int}/history")]
     public Task<IReadOnlyList<HistoryResponse>> History(int id, CancellationToken ct) => service.HistoryAsync(id, CurrentUserId, IsAdmin, ct);
 
+    [HttpGet("{id:int}/comments")]
+    public Task<IReadOnlyList<CommentResponse>> Comments(int id, CancellationToken ct) => service.ListCommentsAsync(id, CurrentUserId, IsAdmin, ct);
+
+    [HttpPost("{id:int}/comments")]
+    public async Task<IActionResult> AddComment(int id, CreateCommentRequest request, CancellationToken ct) =>
+        StatusCode(201, await service.AddCommentAsync(id, request, CurrentUserId, IsAdmin, ct));
+
+    [HttpGet("{id:int}/attachments")]
+    public Task<IReadOnlyList<AttachmentResponse>> Attachments(int id, CancellationToken ct) => service.ListAttachmentsAsync(id, CurrentUserId, IsAdmin, ct);
+
+    [HttpPost("{id:int}/attachments")]
+    public async Task<IActionResult> AddAttachment(int id, IFormFile file, CancellationToken ct) =>
+        StatusCode(201, await service.AddAttachmentAsync(id, file, CurrentUserId, IsAdmin, ct));
+
+    [HttpGet("{id:int}/attachments/{attachmentId:long}/download")]
+    public async Task<IActionResult> DownloadAttachment(int id, long attachmentId, CancellationToken ct)
+    {
+        var (filePath, contentType, downloadName) = await service.GetAttachmentFileAsync(id, attachmentId, CurrentUserId, IsAdmin, ct);
+        return PhysicalFile(filePath, contentType, downloadName);
+    }
+
+    [HttpGet("reports"), Authorize(Roles = "Admin")]
+    public Task<AdminReportResponse> Reports(CancellationToken ct) => service.GetAdminReportAsync(ct);
+
     private Task<PageResponse<TicketResponse>> ListCore(string? view, int page, int pageSize, string? status, string? priority, int? categoryId,
-        int? subCategoryId, int? assigneeId, DateTime? fromUtc, DateTime? toUtc, bool archived, CancellationToken ct)
+        int? subCategoryId, int? assigneeId, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, bool archived, CancellationToken ct)
     {
         if (page < 1 || pageSize is < 1 or > 100) throw new ApiException(400, "Page must be positive and pageSize must be between 1 and 100.");
         return service.ListAsync(CurrentUserId, IsAdmin, view, page, pageSize, status, priority, categoryId, subCategoryId, assigneeId, fromUtc, toUtc, archived, ct);
