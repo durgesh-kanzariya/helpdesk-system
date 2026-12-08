@@ -269,9 +269,9 @@ erDiagram
         string Title
         string Description
         int CreatedByUserId FK
-        int AssignedUserId FK_nullable
+        int AssignedUserId FK "nullable"
         int CategoryId FK
-        int SubCategoryId FK_composite
+        int SubCategoryId FK "composite"
         string Status "New | InProgress | Blocked | Resolved | Reopened"
         string Priority "Critical | High | Medium | Low"
         string BlockingReason_nullable "WaitingForApproval | WaitingForInformation | WaitingForThirdParty"

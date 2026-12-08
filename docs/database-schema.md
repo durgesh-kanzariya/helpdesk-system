@@ -35,8 +35,8 @@ erDiagram
       timestamptz UpdatedAtUtc
     }
     ASSIGNEE_CATEGORIES {
-      int UserId PK_FK
-      int CategoryId PK_FK
+      int UserId PK, FK
+      int CategoryId PK, FK
     }
     CATEGORIES {
       int Id PK
@@ -63,9 +63,9 @@ erDiagram
       int Id PK
       string ReferenceCode UK
       int CreatedByUserId FK
-      int AssignedUserId FK_nullable
+      int AssignedUserId FK "nullable"
       int CategoryId FK
-      int SubCategoryId FK_composite
+      int SubCategoryId FK "composite"
       string Status
       string Priority
       string BlockingReason_nullable
