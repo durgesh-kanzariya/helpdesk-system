@@ -28,9 +28,11 @@ secrets/
 # ------------------------------------------
 automation/reports/
 test-results/
+TestResults/
 playwright-report/
 blob-report/
 playwright/.cache/
+App_Data/
 
 # ------------------------------------------
 # 5. Postman Local Workspace Cache
