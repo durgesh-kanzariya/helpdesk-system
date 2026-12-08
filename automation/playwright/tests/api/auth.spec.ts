@@ -20,7 +20,7 @@ test.describe.serial('HelpDesk Authentication API', () => {
     expect(response.status()).toBe(201);
     const body = await response.json();
     registeredUserId = body.id;
-    expect(body).toMatchObject({ email, role: 'Employee', name: 'Playwright Authentication User' });
+    expect(body).toMatchObject({ email, role: 'Requester', name: 'Playwright Authentication User' });
     expect(body).not.toHaveProperty('password');
     expect(body).not.toHaveProperty('passwordHash');
     expect(body).not.toHaveProperty('normalizedEmail');
@@ -51,7 +51,7 @@ test.describe.serial('HelpDesk Authentication API', () => {
     const body = await response.json();
     accessToken = body.accessToken;
     expect(body.accessToken.split('.')).toHaveLength(3);
-    expect(body.user).toMatchObject({ email, role: 'Employee' });
+    expect(body.user).toMatchObject({ email, role: 'Requester' });
     expect(body).not.toHaveProperty('passwordHash');
     expect(body.user).not.toHaveProperty('passwordHash');
 
@@ -65,7 +65,7 @@ test.describe.serial('HelpDesk Authentication API', () => {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     expect(authenticated.status()).toBe(200);
-    expect(await authenticated.json()).toMatchObject({ email, role: 'Employee' });
+    expect(await authenticated.json()).toMatchObject({ email, role: 'Requester' });
 
     const invalid = await request.get('/api/Auth/me', {
       headers: { Authorization: 'Bearer invalid.token.value' }

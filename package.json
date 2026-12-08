@@ -17,10 +17,18 @@
     "type": "git",
     "url": "git+https://github.com/durgesh-kanzariya/helpdesk-system.git"
   },
-  "keywords": ["qa", "testing", "playwright", "postman", "newman", "api-testing"],
+  "keywords": [
+    "qa",
+    "testing",
+    "playwright",
+    "postman",
+    "newman",
+    "api-testing"
+  ],
   "author": "Durgesh Kanzariya",
   "license": "ISC",
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "dotenv": "^18.0.10",

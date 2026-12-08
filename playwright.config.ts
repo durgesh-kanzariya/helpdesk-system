@@ -59,12 +59,6 @@ export default defineConfig({
 
     /* Record video on retry or failure */
     video: 'retain-on-failure',
-
-    /* Custom headers for API requests */
-    extraHTTPHeaders: {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json'
-    }
   },
 
   /* Configure projects for major browsers & dedicated API project */
@@ -73,15 +67,30 @@ export default defineConfig({
       name: 'api',
       testMatch: /.*\/api\/.*\.spec\.ts/,
       use: {
-        // API tests do not need browser windows
+        extraHTTPHeaders: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        }
       }
     },
     {
       name: 'chromium',
       testMatch: /.*\/ui\/.*\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+      },
     }
   ],
+
+  webServer: {
+    command: 'npm --prefix helpdesk-frontend run dev -- --port 5173',
+    url: 'http://localhost:5173',
+    reuseExistingServer: false,
+    timeout: 60 * 1000,
+    env: {
+      VITE_API_BASE_URL: testBaseUrl,
+    },
+  },
 
   /* Folder for test artifacts such as screenshots, videos, traces, etc. */
   outputDir: 'automation/reports/artifacts'

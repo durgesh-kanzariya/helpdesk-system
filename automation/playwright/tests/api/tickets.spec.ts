@@ -12,23 +12,34 @@ test('ticket workflow records history atomically, enforces access, and archives 
   expect((await request.get(`/api/tickets/${ticket.id}`, { headers: secondUserAuth.headers })).status()).toBe(404);
   expect((await request.get('/api/tickets', { headers: secondUserAuth.headers })).status()).toBe(200);
 
+  expect((await request.patch(`/api/users/${secondUserAuth.userId}/role`, { headers: adminAuth.headers, data: { role: 'Assignee' } })).status()).toBe(204);
+  expect((await request.put(`/api/users/${secondUserAuth.userId}/categories`, { headers: adminAuth.headers, data: { categoryIds: [1] } })).status()).toBe(204);
+  const assigneeLogin = await request.post('/api/Auth/login', { data: { email: secondUserAuth.email, password: secondUserAuth.password } });
+  expect(assigneeLogin.status()).toBe(200);
+  const assigneeHeaders = { Authorization: `Bearer ${(await assigneeLogin.json()).accessToken}` };
+
   expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: userAuth.headers, data: { assignedUserId: secondUserAuth.userId } })).status()).toBe(403);
-  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: userAuth.userId } })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: userAuth.userId } })).status()).toBe(400);
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: secondUserAuth.userId } })).status()).toBe(204);
 
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
-    headers: userAuth.headers, data: { status: 'InProgress' }
+    headers: assigneeHeaders, data: { status: 'Resolved' }
+  })).status()).toBe(409);
+
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
+    headers: assigneeHeaders, data: { status: 'InProgress' }
   })).status()).toBe(204);
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
-    headers: userAuth.headers, data: { status: 'Blocked', blockingReason: 'WaitingForThirdParty' }
+    headers: assigneeHeaders, data: { status: 'Blocked', blockingReason: 'WaitingForThirdParty' }
   })).status()).toBe(204);
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
-    headers: userAuth.headers, data: { status: 'InProgress' }
+    headers: assigneeHeaders, data: { status: 'InProgress' }
   })).status()).toBe(204);
   expect((await request.patch(`/api/tickets/${ticket.id}/priority`, {
-    headers: userAuth.headers, data: { priority: 'Critical', reason: 'Business impact increased' }
+    headers: assigneeHeaders, data: { priority: 'Critical', reason: 'Business impact increased' }
   })).status()).toBe(204);
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
-    headers: userAuth.headers, data: { status: 'Resolved' }
+    headers: assigneeHeaders, data: { status: 'Resolved' }
   })).status()).toBe(204);
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, {
     headers: userAuth.headers, data: { status: 'Reopened', reason: 'The issue remains' }
@@ -52,16 +63,23 @@ test('ticket workflow records history atomically, enforces access, and archives 
   expect((await request.get(`/api/tickets/${ticket.id}`, { headers: adminAuth.headers })).status()).toBe(200);
 });
 
-test('approval waiting blocks are admin-only and category changes apply the subcategory default', async ({ request, adminAuth, userAuth }) => {
+test('approval waiting blocks are admin-only and category changes apply the subcategory default', async ({ request, adminAuth, userAuth, secondUserAuth }) => {
+  expect((await request.patch(`/api/users/${secondUserAuth.userId}/role`, { headers: adminAuth.headers, data: { role: 'Assignee' } })).status()).toBe(204);
+  expect((await request.put(`/api/users/${secondUserAuth.userId}/categories`, { headers: adminAuth.headers, data: { categoryIds: [1] } })).status()).toBe(204);
+  const assigneeLogin = await request.post('/api/Auth/login', { data: { email: secondUserAuth.email, password: secondUserAuth.password } });
+  expect(assigneeLogin.status()).toBe(200);
+  const assigneeHeaders = { Authorization: `Bearer ${(await assigneeLogin.json()).accessToken}` };
+
   const ticketResponse = await request.post('/api/tickets', { headers: userAuth.headers,
     data: { title: 'Approval ticket', description: 'Approval', categoryId: 1, subCategoryId: 1 } });
   expect(ticketResponse.status()).toBe(201);
   const ticket = await ticketResponse.json();
-  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: userAuth.userId } })).status()).toBe(204);
-  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: userAuth.headers,
+  expect((await request.patch(`/api/tickets/${ticket.id}/assignment`, { headers: adminAuth.headers, data: { assignedUserId: secondUserAuth.userId } })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: assigneeHeaders, data: { status: 'InProgress' } })).status()).toBe(204);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: assigneeHeaders,
     data: { status: 'Blocked', blockingReason: 'WaitingForApproval' } })).status()).toBe(204);
-  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: userAuth.headers, data: { status: 'InProgress' } })).status()).toBe(403);
+  expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: assigneeHeaders, data: { status: 'InProgress' } })).status()).toBe(403);
   expect((await request.patch(`/api/tickets/${ticket.id}/status`, { headers: adminAuth.headers, data: { status: 'InProgress' } })).status()).toBe(409);
-  expect((await request.post(`/api/tickets/${ticket.id}/approve`, { headers: userAuth.headers })).status()).toBe(403);
+  expect((await request.post(`/api/tickets/${ticket.id}/approve`, { headers: assigneeHeaders })).status()).toBe(403);
   expect((await request.post(`/api/tickets/${ticket.id}/approve`, { headers: adminAuth.headers })).status()).toBe(204);
 });
