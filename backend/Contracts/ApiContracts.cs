@@ -26,6 +26,7 @@ public sealed record TicketResponse(
     string Priority,
     string? BlockingReason,
     string? BlockingNote,
+    bool IsSafetyHazard,
     bool SupportsScheduledVisit,
     IReadOnlyDictionary<string, string>? CustomFields,
     DateTimeOffset? ScheduledVisitDateUtc,
@@ -94,7 +95,8 @@ public sealed record TicketCreateRequest(
     [Required, StringLength(10000, MinimumLength = 1)] string Description,
     [Range(1, int.MaxValue)] int CategoryId,
     [Range(1, int.MaxValue)] int SubCategoryId,
-    Dictionary<string, string>? CustomFields = null);
+    Dictionary<string, string>? CustomFields = null,
+    bool IsSafetyHazard = false);
 
 public sealed record TicketDetailsRequest([StringLength(200, MinimumLength = 1)] string? Title, [StringLength(10000, MinimumLength = 1)] string? Description);
 public sealed record TicketAssignmentRequest(int? AssignedUserId);

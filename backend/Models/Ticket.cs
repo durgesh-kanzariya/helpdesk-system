@@ -14,6 +14,7 @@ public sealed class Ticket
     public string Priority { get; set; } = Priorities.Medium;
     public string? BlockingReason { get; set; }
     public string? BlockingNote { get; set; }
+    public bool IsSafetyHazard { get; set; }
     public string? CustomFieldsJson { get; set; }
     public DateTimeOffset? ScheduledVisitDateUtc { get; set; }
     public DateTimeOffset DueAtUtc { get; set; }

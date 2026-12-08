@@ -62,7 +62,9 @@ public sealed class TicketWorkflowService(
 
         var validatedCustomFields = ValidateAndNormalizeCustomFields(sub.Category.FieldSchemaJson, request.CustomFields);
         var now = DateTimeOffset.UtcNow;
-        var slaHours = ResolveSlaHours(sub.Category.SlaHoursJson, sub.DefaultPriority);
+        var (isSafetyHazard, effectivePriority, escalatedBySafetyRule) = EvaluateSafetyPriority(
+            request.IsSafetyHazard, request.Title, request.Description, sub.DefaultPriority);
+        var slaHours = ResolveSlaHours(sub.Category.SlaHoursJson, effectivePriority);
         var autoAssigneeId = await autoAssignment.FindBestAssigneeIdAsync(request.CategoryId, actorId, ct);
 
         var ticket = new Ticket
@@ -74,8 +76,9 @@ public sealed class TicketWorkflowService(
             AssignedUserId = autoAssigneeId,
             CategoryId = request.CategoryId,
             SubCategoryId = request.SubCategoryId,
-            Priority = sub.DefaultPriority,
+            Priority = effectivePriority,
             Status = TicketStatuses.New,
+            IsSafetyHazard = isSafetyHazard,
             CustomFieldsJson = validatedCustomFields is null ? null : JsonSerializer.Serialize(validatedCustomFields, JsonOptions),
             DueAtUtc = now.AddHours(slaHours),
             CreatedAtUtc = now,
@@ -85,7 +88,9 @@ public sealed class TicketWorkflowService(
         await db.SaveChangesAsync(ct);
 
         ticket.ReferenceCode = $"HD-{now.UtcDateTime.Year}-{ticket.Id:D4}";
-        AddHistory(ticket.Id, actorId, "TicketCreated", null, new { ticket.Id, ticket.ReferenceCode, ticket.Title, ticket.CategoryId, ticket.SubCategoryId, ticket.Status, ticket.Priority, ticket.DueAtUtc }, null, now);
+        AddHistory(ticket.Id, actorId, "TicketCreated", null,
+            new { ticket.Id, ticket.ReferenceCode, ticket.Title, ticket.CategoryId, ticket.SubCategoryId, ticket.Status, ticket.Priority, ticket.IsSafetyHazard, ticket.DueAtUtc },
+            escalatedBySafetyRule ? "Safety hazard rule applied: priority escalated to High." : null, now);
         if (autoAssigneeId.HasValue)
         {
             var assigneeName = await db.Users.Where(u => u.Id == autoAssigneeId.Value).Select(u => u.Name).FirstOrDefaultAsync(ct);
@@ -746,6 +751,33 @@ public sealed class TicketWorkflowService(
         };
     }
 
+    public static (bool IsSafetyHazard, string EffectivePriority, bool Escalated) EvaluateSafetyPriority(
+        bool explicitSafetyHazard, string title, string description, string defaultPriority)
+    {
+        var isSafetyHazard = explicitSafetyHazard || DetectSafetyHazard(title, description);
+        var effectivePriority = isSafetyHazard && defaultPriority is Priorities.Low or Priorities.Medium
+            ? Priorities.High
+            : defaultPriority;
+        return (isSafetyHazard, effectivePriority, isSafetyHazard && effectivePriority != defaultPriority);
+    }
+
+    public static bool DetectSafetyHazard(string title, string description)
+    {
+        var combined = $"{title} {description}";
+        string[] keywords =
+        [
+            "safety hazard",
+            "exposed wire",
+            "short circuit",
+            "electric shock",
+            "water leak near electrical",
+            "gas leak",
+            "spark",
+            "fire hazard"
+        ];
+        return keywords.Any(k => combined.Contains(k, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static TicketResponse ToResponse(Ticket t)
     {
         var customFields = string.IsNullOrWhiteSpace(t.CustomFieldsJson)
@@ -756,7 +788,7 @@ public sealed class TicketWorkflowService(
             t.Id, t.ReferenceCode, t.Title, t.Description, t.CreatedByUserId, t.CreatedByUser.Name,
             t.AssignedUserId, t.AssignedUser == null ? null : t.AssignedUser.Name,
             t.CategoryId, t.Category.Name, t.SubCategoryId, t.SubCategory.Name,
-            t.Status, t.Priority, t.BlockingReason, t.BlockingNote,
+            t.Status, t.Priority, t.BlockingReason, t.BlockingNote, t.IsSafetyHazard,
             t.Category.SupportsScheduledVisit, customFields, t.ScheduledVisitDateUtc,
             t.DueAtUtc, isOverdue, t.CreatedAtUtc, t.UpdatedAtUtc, t.ArchivedAtUtc);
     }

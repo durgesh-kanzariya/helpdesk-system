@@ -179,6 +179,9 @@ namespace HelpDeskSystem.Migrations
                     b.Property<DateTimeOffset>("DueAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsSafetyHazard")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasMaxLength(16)
