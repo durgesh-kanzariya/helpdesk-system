@@ -32,6 +32,9 @@ jobs:
       - name: Build backend
         run: dotnet build HelpDeskSystem.csproj --no-restore --configuration Release
 
+      - name: Run unit tests
+        run: dotnet test HelpDeskSystem.Tests/HelpDeskSystem.Tests.csproj --configuration Release
+
   frontend:
     name: Frontend (React + Vite)
     runs-on: ubuntu-latest
