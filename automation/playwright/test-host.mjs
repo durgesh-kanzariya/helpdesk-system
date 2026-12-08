@@ -276,6 +276,7 @@ export async function startTestHost() {
       Cors__AllowedOrigins__0: 'http://localhost:5173',
       Logging__LogLevel__Default: 'Warning',
       Logging__EventLog__LogLevel__Default: 'Critical',
+      Email__Enabled: 'false',
       DataProtection__KeyDirectory: dataProtectionDirectory,
       HELPDESK_BOOTSTRAP_ADMIN_NAME: 'Playwright Admin',
       HELPDESK_BOOTSTRAP_ADMIN_EMAIL: adminEmail,
