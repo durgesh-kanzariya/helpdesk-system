@@ -213,6 +213,7 @@ export const CategoriesCatalogPage: React.FC = () => {
             <Button
               variant="outline"
               size="md"
+              data-testid="catalog-refresh-btn"
               leftIcon={<RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />}
               onClick={() => refetch()}
               disabled={isFetching}
@@ -222,6 +223,7 @@ export const CategoriesCatalogPage: React.FC = () => {
             <Button
               variant="primary"
               size="md"
+              data-testid="catalog-new-category-btn"
               leftIcon={<PlusCircle className="w-4 h-4" />}
               onClick={handleOpenCreateCategory}
             >

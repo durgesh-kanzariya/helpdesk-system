@@ -98,6 +98,7 @@ export const UserManagementPage: React.FC = () => {
             {user.role}
           </Badge>
           <select
+            data-testid={`user-role-select-${user.id}`}
             aria-label={`Role for ${user.name}`}
             value={user.role}
             onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
@@ -132,6 +133,7 @@ export const UserManagementPage: React.FC = () => {
               <span className="text-xs text-amber-600">Unassigned</span>
             )}
             <Button
+              data-testid={`user-categories-btn-${user.id}`}
               size="sm"
               variant="outline"
               onClick={() => openCategoryModal(user)}
@@ -151,6 +153,7 @@ export const UserManagementPage: React.FC = () => {
             {user.isActive ? 'Active' : 'Inactive'}
           </Badge>
           <Button
+            data-testid={`user-active-btn-${user.id}`}
             size="sm"
             variant="outline"
             onClick={() => handleToggleActive(user)}

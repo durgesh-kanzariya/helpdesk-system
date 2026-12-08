@@ -38,6 +38,7 @@ export const CreateTicketPage: React.FC = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<string>('');
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const [isSafetyHazard, setIsSafetyHazard] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploadingFiles, setIsUploadingFiles] = useState(false);
 
@@ -185,6 +186,7 @@ export const CreateTicketPage: React.FC = () => {
         categoryId: parseInt(selectedCategoryId, 10),
         subCategoryId: parseInt(selectedSubCategoryId, 10),
         customFields: Object.keys(payloadCustomFields).length > 0 ? payloadCustomFields : undefined,
+        isSafetyHazard,
       });
 
       if (selectedFiles.length > 0) {
@@ -370,11 +372,31 @@ export const CreateTicketPage: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                 Automated Default Priority:
               </span>
-              <Badge variant={getPriorityBadgeVariant(selectedSubCategory.defaultPriority)} size="sm">
-                {selectedSubCategory.defaultPriority}
+              <Badge variant={getPriorityBadgeVariant(isSafetyHazard && (selectedSubCategory.defaultPriority === 'Low' || selectedSubCategory.defaultPriority === 'Medium') ? 'High' : selectedSubCategory.defaultPriority)} size="sm">
+                {isSafetyHazard && (selectedSubCategory.defaultPriority === 'Low' || selectedSubCategory.defaultPriority === 'Medium')
+                  ? 'High (Safety Hazard)'
+                  : selectedSubCategory.defaultPriority}
               </Badge>
             </div>
           )}
+
+          {/* Safety Hazard Flag */}
+          <label className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 cursor-pointer">
+            <input
+              data-testid="create-ticket-safety-hazard"
+              type="checkbox"
+              checked={isSafetyHazard}
+              onChange={(e) => setIsSafetyHazard(e.target.checked)}
+              className="mt-0.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+              disabled={createTicketMutation.isPending}
+            />
+            <span>
+              <strong className="font-semibold block">This is a safety hazard</strong>
+              <span className="text-amber-800/90">
+                e.g. water leak near electrical wiring, exposed wires, spark, or fire/slip risk (automatically sets at least High priority).
+              </span>
+            </span>
+          </label>
 
           <Textarea
             data-testid="create-ticket-description"

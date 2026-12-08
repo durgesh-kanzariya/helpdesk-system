@@ -170,6 +170,7 @@ export interface TicketResponse {
   priority: TicketPriority;
   blockingReason: BlockingReason | null;
   blockingNote: string | null;
+  isSafetyHazard?: boolean;
   supportsScheduledVisit?: boolean;
   customFields?: Record<string, string> | null;
   scheduledVisitDateUtc?: string | null;
@@ -246,6 +247,7 @@ export interface TicketCreateRequest {
   categoryId: number;
   subCategoryId: number;
   customFields?: Record<string, string> | null;
+  isSafetyHazard?: boolean;
 }
 
 export interface TicketDetailsRequest {

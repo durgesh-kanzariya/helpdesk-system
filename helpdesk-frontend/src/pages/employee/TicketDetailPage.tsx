@@ -520,8 +520,13 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                 Issue Description
               </h2>
               <div className="flex items-center gap-2">
+                {ticket.isSafetyHazard && (
+                  <Badge variant="warning" size="sm" data-testid="ticket-safety-hazard-badge">
+                    Safety Hazard
+                  </Badge>
+                )}
                 {ticket.isOverdue && (
-                  <Badge variant="danger" size="sm">
+                  <Badge variant="danger" size="sm" data-testid="ticket-overdue-badge">
                     Overdue
                   </Badge>
                 )}
@@ -723,6 +728,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                 <Textarea
                   label="Add a Comment"
                   placeholder="Write a message or update..."
+                  data-testid="comment-input"
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   rows={3}
@@ -732,6 +738,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
+                        data-testid="comment-internal-checkbox"
                         checked={isInternalComment}
                         onChange={(e) => setIsInternalComment(e.target.checked)}
                         className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
@@ -743,6 +750,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   )}
                   <Button
                     size="sm"
+                    data-testid="post-comment-btn"
                     isLoading={addCommentMutation.isPending}
                     disabled={!commentBody.trim()}
                     onClick={() =>
@@ -982,6 +990,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="primary"
                       size="sm"
+                      data-testid="approve-ticket-btn"
                       className="w-full text-xs"
                       leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                       disabled={approveMutation.isPending}
@@ -997,6 +1006,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="outline"
                       size="sm"
+                      data-testid="reject-ticket-btn"
                       className="w-full text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
                       onClick={() => {
                         setModalError(null);
@@ -1013,6 +1023,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   <Button
                     variant="primary"
                     size="sm"
+                    data-testid="start-work-btn"
                     className="w-full text-xs"
                     disabled={changeStatusMutation.isPending}
                     onClick={() => handleQuickStatus('InProgress')}
@@ -1025,6 +1036,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   <Button
                     variant="primary"
                     size="sm"
+                    data-testid="unblock-resume-btn"
                     className="w-full text-xs"
                     disabled={changeStatusMutation.isPending}
                     onClick={() => handleQuickStatus('InProgress')}
@@ -1038,6 +1050,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="primary"
                       size="sm"
+                      data-testid="resolve-ticket-btn"
                       className="w-full text-xs"
                       disabled={changeStatusMutation.isPending}
                       onClick={() => handleQuickStatus('Resolved')}
@@ -1047,6 +1060,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="outline"
                       size="sm"
+                      data-testid="block-ticket-btn"
                       className="w-full text-xs"
                       onClick={() => {
                         setModalError(null);
@@ -1064,6 +1078,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   <Button
                     variant="outline"
                     size="sm"
+                    data-testid="reopen-ticket-btn"
                     className="w-full text-xs text-orange-600 border-orange-200 hover:bg-orange-50"
                     onClick={() => {
                       setModalError(null);
@@ -1080,6 +1095,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="outline"
                       size="sm"
+                      data-testid="priority-btn"
                       className="w-full text-xs"
                       onClick={() => {
                         setModalError(null);
@@ -1093,6 +1109,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="outline"
                       size="sm"
+                      data-testid="category-btn"
                       className="w-full text-xs"
                       onClick={() => {
                         setModalError(null);
@@ -1110,6 +1127,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   <Button
                     variant="outline"
                     size="sm"
+                    data-testid="edit-details-btn"
                     className="w-full text-xs"
                     onClick={() => {
                       setModalError(null);
@@ -1127,6 +1145,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="outline"
                       size="sm"
+                      data-testid="assign-ticket-btn"
                       className="w-full text-xs"
                       onClick={() => setIsAssignModalOpen(true)}
                       leftIcon={<UserCheck className="w-3.5 h-3.5" />}
@@ -1136,6 +1155,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                     <Button
                       variant="ghost"
                       size="sm"
+                      data-testid="archive-ticket-btn"
                       className="w-full text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                       onClick={() => {
                         setModalError(null);
@@ -1152,6 +1172,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
                   <Button
                     variant="outline"
                     size="sm"
+                    data-testid="restore-ticket-btn"
                     className="w-full text-xs"
                     disabled={restoreMutation.isPending}
                     onClick={() =>
