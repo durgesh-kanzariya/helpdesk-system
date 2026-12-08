@@ -92,5 +92,11 @@ desktop.ini
 # 8. Local Docs & Build Caches
 # ------------------------------------------
 FRONTEND_ARCHITECTURE_PLAN.md
-docs/
+docs/*
+!docs/api-endpoints.md
+!docs/architecture.md
+!docs/authorization-matrix.md
+!docs/database-schema.md
+!docs/development-setup.md
+!docs/ticket-workflow.md
 *.tsbuildinfo
