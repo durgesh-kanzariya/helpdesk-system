@@ -36,13 +36,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full space-y-1.5 text-left">
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">
+          <label htmlFor={inputId} className="block text-[13px] font-medium text-[#454139]">
             {label}
           </label>
         )}
-        <div className="relative rounded-lg shadow-sm">
+        <div className="relative rounded-md">
           {leftIcon && (
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#9a9388]">
               {leftIcon}
             </div>
           )}
@@ -51,9 +51,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             type={computedType}
             className={cn(
-              'block w-full rounded-lg border border-slate-300 bg-white py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors',
-              'focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500',
-              'disabled:bg-slate-50 disabled:text-slate-500 disabled:border-slate-200',
+              'block w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] py-2.5 text-sm text-[#28251f] placeholder:text-[#aaa398] transition-colors',
+              'focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15',
+              'disabled:bg-[#f5f2ec] disabled:text-slate-500 disabled:border-slate-200',
               leftIcon ? 'pl-9' : 'pl-3',
               isPasswordField || rightIcon ? 'pr-10' : 'pr-3',
               error && 'border-rose-300 focus:border-rose-500 focus:ring-rose-500',
@@ -67,7 +67,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               tabIndex={-1}
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition-colors"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#9a9388] hover:text-[#454139] transition-colors"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
