@@ -23,3 +23,7 @@ export interface LoginResponse {
   expiresAtUtc: string;
   user: AuthUserResponse;
 }
+
+export interface UpdateProfileRequest {
+  name: string;
+}

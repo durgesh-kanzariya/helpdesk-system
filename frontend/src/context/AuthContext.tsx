@@ -1,6 +1,12 @@
 import React, { createContext, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { AuthUserResponse, LoginRequest, LoginResponse, RegisterRequest } from '../types';
+import {
+  AuthUserResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  UpdateProfileRequest,
+} from '../types';
 import { getToken, setToken, setUser, clearSession } from '../utils/tokenStorage';
 import { authApi } from '../api/authApi';
 import { queryClient } from '../queryClient';
@@ -12,6 +18,7 @@ export interface AuthContextType {
   isServerUnreachable: boolean;
   login: (credentials: LoginRequest) => Promise<LoginResponse>;
   register: (data: RegisterRequest) => Promise<AuthUserResponse>;
+  updateProfile: (data: UpdateProfileRequest) => Promise<AuthUserResponse>;
   logout: () => void;
   retryAuth: () => Promise<void>;
 }
@@ -87,30 +94,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [verifySession]);
 
   const login = useCallback(async (credentials: LoginRequest): Promise<LoginResponse> => {
-    setIsLoading(true);
     setIsServerUnreachable(false);
-    try {
-      // Purge query cache before establishing new session to prevent leaking prior user data
-      queryClient.clear();
-      const response = await authApi.login(credentials);
-      setToken(response.accessToken);
-      setUser(response.user);
-      setUserState(response.user);
-      return response;
-    } finally {
-      setIsLoading(false);
-    }
+    // Purge query cache before establishing new session to prevent leaking prior user data
+    queryClient.clear();
+    const response = await authApi.login(credentials);
+    setToken(response.accessToken);
+    setUser(response.user);
+    setUserState(response.user);
+    return response;
   }, []);
 
   const register = useCallback(async (data: RegisterRequest): Promise<AuthUserResponse> => {
-    setIsLoading(true);
-    try {
-      queryClient.clear();
-      const response = await authApi.register(data);
-      return response;
-    } finally {
-      setIsLoading(false);
-    }
+    queryClient.clear();
+    const response = await authApi.register(data);
+    return response;
+  }, []);
+
+  const updateProfile = useCallback(async (data: UpdateProfileRequest): Promise<AuthUserResponse> => {
+    const updatedUser = await authApi.updateProfile(data);
+    setUser(updatedUser);
+    setUserState(updatedUser);
+    queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+    return updatedUser;
   }, []);
 
   const logout = useCallback((): void => {
@@ -131,9 +137,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isServerUnreachable,
     login,
     register,
+    updateProfile,
     logout,
     retryAuth,
-  }), [user, isLoading, isServerUnreachable, login, register, logout, retryAuth]);
+  }), [user, isLoading, isServerUnreachable, login, register, updateProfile, logout, retryAuth]);
 
   return (
     <AuthContext.Provider value={contextValue}>

@@ -4,6 +4,7 @@ import {
   LoginRequest,
   LoginResponse,
   RegisterRequest,
+  UpdateProfileRequest,
 } from '../types';
 
 /**
@@ -43,10 +44,18 @@ export const getCurrentUser = async (): Promise<AuthUserResponse> => {
   return response.data;
 };
 
+export const updateProfile = async (
+  data: UpdateProfileRequest
+): Promise<AuthUserResponse> => {
+  const response = await apiClient.patch<AuthUserResponse>('/api/auth/me', data);
+  return response.data;
+};
+
 export const authApi = {
   login,
   register,
   getCurrentUser,
+  updateProfile,
 };
 
 export default authApi;

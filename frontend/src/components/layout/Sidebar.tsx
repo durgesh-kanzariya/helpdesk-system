@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../../utils/cn';
-import { LucideIcon, LifeBuoy, X } from 'lucide-react';
+import { LucideIcon, LifeBuoy, User, X } from 'lucide-react';
 
 export interface NavItem {
   name: string;
@@ -125,9 +125,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         {/* Sidebar Footer info */}
-        <div className="p-4 border-t border-slate-100 text-[11px] text-slate-400">
-          <p className="font-medium text-slate-500">HelpDesk System v1.0</p>
-          <p>Phase 1 Foundation</p>
+        <div className="p-3 border-t border-slate-100 space-y-2">
+          <NavLink
+            to="/profile"
+            onClick={onCloseMobile}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-blue-50 text-blue-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              )
+            }
+          >
+            <User className="h-4 w-4 shrink-0" />
+            <span>My Profile</span>
+          </NavLink>
+          <p className="px-3 text-xs font-medium text-slate-400">HelpDesk System v1.0</p>
         </div>
       </aside>
     </>
