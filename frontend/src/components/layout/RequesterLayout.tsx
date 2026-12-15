@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar, NavItem } from './Sidebar';
 import { Navbar } from './Navbar';
+import { HelpDeskAssistantDrawer } from '../ai/HelpDeskAssistantDrawer';
 import { useAuth } from '../../hooks/useAuth';
-import { LayoutDashboard, Ticket, PlusCircle } from 'lucide-react';
+import { LayoutDashboard, Ticket, PlusCircle, Bot } from 'lucide-react';
 
 const requesterNavItems: NavItem[] = [
   {
@@ -21,11 +22,17 @@ const requesterNavItems: NavItem[] = [
     href: '/requests/new',
     icon: PlusCircle,
   },
+  {
+    name: 'AI Assistant',
+    href: '/assistant',
+    icon: Bot,
+  },
 ];
 
 export const RequesterLayout: React.FC = () => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const { user } = useAuth();
+  const location = useLocation();
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -49,6 +56,7 @@ export const RequesterLayout: React.FC = () => {
           </div>
         </main>
       </div>
+      {location.pathname !== '/assistant' && <HelpDeskAssistantDrawer />}
     </div>
   );
 };

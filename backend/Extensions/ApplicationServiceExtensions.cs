@@ -1,3 +1,4 @@
+using HelpDeskSystem.Configuration;
 using HelpDeskSystem.Data;
 using HelpDeskSystem.Models;
 using HelpDeskSystem.Services;
@@ -51,6 +52,9 @@ public static class ApplicationServiceExtensions
         services.AddScoped<AutoAssignmentService>();
         services.AddScoped<IEmailNotificationService, SmtpEmailNotificationService>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+        services.AddHttpClient();
+        services.AddScoped<IAiAssistantService, AiAssistantService>();
         services.AddScoped<CatalogService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();

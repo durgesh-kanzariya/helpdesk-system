@@ -19,8 +19,10 @@ import { EmployeeDashboardPage } from '../pages/employee/EmployeeDashboardPage';
 import { AssigneeDashboardPage } from '../pages/employee/AssigneeDashboardPage';
 import { MyRequestsPage } from '../pages/employee/MyRequestsPage';
 import { CreateTicketPage } from '../pages/employee/CreateTicketPage';
+import { AssistantPage } from '../pages/employee/AssistantPage';
 import { AssignedTicketsPage } from '../pages/employee/AssignedTicketsPage';
 import { TicketDetailPage } from '../pages/shared/TicketDetailPage';
+import { ProfilePage } from '../pages/shared/ProfilePage';
 
 // Admin Pages
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
@@ -124,6 +126,26 @@ export const router = createBrowserRouter([
       {
         path: '/requests/:id',
         element: <TicketDetailPage portal="employee" />,
+      },
+      {
+        path: '/assistant',
+        element: <AssistantPage />,
+      },
+    ],
+  },
+
+  // Shared Account Profile Route (Protected: All Authenticated Roles)
+  {
+    element: (
+      <ProtectedRoute allowedRoles={['Requester', 'Assignee', 'Admin']}>
+        <RolePortalLayout />
+      </ProtectedRoute>
+    ),
+    errorElement: <RouteErrorBoundary />,
+    children: [
+      {
+        path: '/profile',
+        element: <ProfilePage />,
       },
     ],
   },

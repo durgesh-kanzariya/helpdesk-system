@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Send, AlertCircle, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Send, AlertCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
@@ -15,9 +15,13 @@ import { useCatalogTree } from '../../hooks/useCatalog';
 import { useCreateTicket } from '../../hooks/useTickets';
 import { ticketsApi } from '../../api/ticketsApi';
 import { extractErrorMessage } from '../../utils/errorExtractor';
+import { AiSuggestedTicketDto } from '../../types';
 
 export const CreateTicketPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = (location.state as { prefill?: AiSuggestedTicketDto } | null)?.prefill;
+  const hasAppliedPrefill = useRef(false);
 
   const { data: catalogTree, isLoading, isError, error, refetch } = useCatalogTree();
   const createTicketMutation = useCreateTicket();
@@ -49,18 +53,40 @@ export const CreateTicketPage: React.FC = () => {
   const [serverError, setServerError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (prefill && !hasAppliedPrefill.current) {
+      hasAppliedPrefill.current = true;
+      setTitle(prefill.title || '');
+      setDescription(prefill.description || '');
+      setIsSafetyHazard(Boolean(prefill.isSafetyHazard));
+      if (prefill.customFields) {
+        setCustomFields(prefill.customFields);
+      }
+    }
+  }, [prefill]);
+
+  useEffect(() => {
     if (activeCategories.length > 0) {
+      const prefillCat =
+        prefill?.categoryId
+          ? activeCategories.find((c) => c.id === prefill.categoryId)
+          : undefined;
       const targetCat =
+        prefillCat ||
         activeCategories.find((c) => String(c.id) === selectedCategoryId) ||
         activeCategories[0];
 
       if (targetCat) {
         setSelectedCategoryId(String(targetCat.id));
+        const prefillSubValid =
+          prefill?.subCategoryId &&
+          targetCat.subcategories.some((s) => s.id === prefill.subCategoryId);
         const currentSubValid = targetCat.subcategories.some(
           (s) => String(s.id) === selectedSubCategoryId
         );
         const firstSub = targetCat.subcategories[0];
-        if (!currentSubValid && firstSub) {
+        if (prefillSubValid) {
+          setSelectedSubCategoryId(String(prefill!.subCategoryId));
+        } else if (!currentSubValid && firstSub) {
           setSelectedSubCategoryId(String(firstSub.id));
         }
       }
@@ -213,6 +239,15 @@ export const CreateTicketPage: React.FC = () => {
           </Button>
         }
       />
+
+      {prefill && (
+        <Alert variant="info" title="Pre-filled from AI Assistant">
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            Please review the suggested details, category, and location fields before submitting.
+          </span>
+        </Alert>
+      )}
 
       {serverError && (
         <Alert variant="error" title="Submission Failed" onClose={() => setServerError(null)}>

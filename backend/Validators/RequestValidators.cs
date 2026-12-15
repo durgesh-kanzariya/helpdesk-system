@@ -25,6 +25,22 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     }
 }
 
+public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequest>
+{
+    public UpdateProfileRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(120);
+    }
+}
+
+public sealed class AiAssistRequestValidator : AbstractValidator<HelpDeskSystem.Contracts.Ai.AiAssistRequest>
+{
+    public AiAssistRequestValidator()
+    {
+        RuleFor(x => x.Message).NotEmpty().MaximumLength(2000);
+    }
+}
+
 public sealed class TicketCreateRequestValidator : AbstractValidator<TicketCreateRequest>
 {
     public TicketCreateRequestValidator()
