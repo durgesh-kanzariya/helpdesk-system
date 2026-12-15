@@ -21,19 +21,3 @@ public sealed class User
     public ICollection<Ticket> AssignedTickets { get; set; } = new List<Ticket>();
     public ICollection<TicketHistory> HistoryEntries { get; set; } = new List<TicketHistory>();
 }
-
-public sealed class AssigneeCategory
-{
-    public int UserId { get; set; }
-    public int CategoryId { get; set; }
-    public User User { get; set; } = null!;
-    public Category Category { get; set; } = null!;
-}
-
-public static class Roles
-{
-    public const string Requester = "Requester";
-    public const string Assignee = "Assignee";
-    public const string Admin = "Admin";
-    public static readonly string[] All = [Requester, Assignee, Admin];
-}
