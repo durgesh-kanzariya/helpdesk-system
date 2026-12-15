@@ -20,7 +20,7 @@ import { AssigneeDashboardPage } from '../pages/employee/AssigneeDashboardPage';
 import { MyRequestsPage } from '../pages/employee/MyRequestsPage';
 import { CreateTicketPage } from '../pages/employee/CreateTicketPage';
 import { AssignedTicketsPage } from '../pages/employee/AssignedTicketsPage';
-import { TicketDetailPage } from '../pages/employee/TicketDetailPage';
+import { TicketDetailPage } from '../pages/shared/TicketDetailPage';
 
 // Admin Pages
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
