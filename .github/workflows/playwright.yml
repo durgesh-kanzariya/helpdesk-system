@@ -62,7 +62,7 @@ jobs:
       - name: Install npm dependencies
         run: |
           npm ci
-          npm --prefix helpdesk-frontend ci
+          npm --prefix frontend ci
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

@@ -6,8 +6,22 @@ import { useAuth } from '../../hooks/useAuth';
 
 export const ForbiddenPage: React.FC = () => {
   const { user } = useAuth();
-  const returnDestination = user?.role === 'Admin' ? '/admin' : '/dashboard';
-  const returnLabel = user?.role === 'Admin' ? 'Return to Admin Console' : 'Return to Employee Dashboard';
+  const returnDestination =
+    user?.role === 'Admin'
+      ? '/admin'
+      : user?.role === 'Assignee'
+      ? '/assignee'
+      : user?.role === 'Requester'
+      ? '/requester'
+      : '/login';
+  const returnLabel =
+    user?.role === 'Admin'
+      ? 'Return to Admin Console'
+      : user?.role === 'Assignee'
+      ? 'Return to Assignee Portal'
+      : user?.role === 'Requester'
+      ? 'Return to Requester Portal'
+      : 'Return to Login';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">

@@ -83,7 +83,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'npm --prefix helpdesk-frontend run dev -- --port 5173',
+    command: 'npm --prefix frontend run dev -- --port 5173',
     url: 'http://localhost:5173',
     reuseExistingServer: false,
     timeout: 60 * 1000,
