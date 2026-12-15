@@ -18,7 +18,7 @@ The system is architected as a **fully decoupled modern web platform**:
 
 ```mermaid
 graph TD
-    subgraph ClientTier["Client Tier (helpdesk-frontend)"]
+    subgraph ClientTier["Client Tier (frontend)"]
         UI["React 19 SPA (Vite + Tailwind CSS)"]
         Router["React Router 7 (Route Guards)"]
         AuthCtx["AuthContext & useAuth Hook"]
@@ -56,7 +56,7 @@ graph TD
 
 ## 2. Technology Stack & Key Libraries
 
-### Frontend (`helpdesk-frontend`)
+### Frontend (`frontend`)
 | Technology | Version / Purpose |
 |---|---|
 | **React** | 19.x — UI component library |
@@ -85,28 +85,34 @@ graph TD
 
 ### 3.1 Project Structure
 ```text
-helpdesk-frontend/src/
+frontend/src/
 ├── api/                  # Centralized HTTP client and API services
 │   ├── client.ts         # Axios instance, baseURL, request & response interceptors
 │   └── authApi.ts        # Typed API service for /api/auth endpoints
 ├── components/           # Reusable UI component library
-│   ├── auth/             # Route guards (ProtectedRoute, PublicRoute)
+│   ├── auth/             # Route guards (ProtectedRoute, PublicRoute) & AuthShell
+│   ├── catalog/          # Category/subcategory cards & modals
 │   ├── common/           # Atoms (Button, Input, Badge, Alert, DataTable, SummaryCard)
 │   ├── layout/           # Layout shells (RequesterLayout, AssigneeLayout, AdminLayout, Navbar, Sidebar)
-│   └── tickets/          # Domain badges (TicketStatusBadge, TicketPriorityBadge)
+│   └── tickets/          # Ticket badges, AssignTicketModal, create/ & detail/ subcomponents
 ├── context/              # React Contexts
 │   └── AuthContext.tsx   # Global auth state, session startup hydration, auto-login
 ├── hooks/                # Custom React hooks
+│   ├── tickets/          # Split query keys, queries, mutations, comments, attachments, admin reports
+│   ├── useTickets.ts     # Barrel re-export for ticket hooks
+│   ├── useCatalog.ts     # Category & subcategory hooks
+│   ├── useUsers.ts       # Admin user management hooks
 │   └── useAuth.ts        # Typed consumer hook for AuthContext
 ├── pages/                # Screen views
 │   ├── admin/            # Admin console views (Dashboard, Tickets, Catalog, Users)
 │   ├── auth/             # Public screens (LoginPage, RegisterPage)
-│   ├── employee/         # Requester & Assignee portal views (Dashboards, Requests, Assigned, NewTicket, Detail)
+│   ├── employee/         # Requester & Assignee portal views (Dashboards, Requests, Assigned, CreateTicket)
+│   ├── shared/           # Shared views across portals (TicketDetailPage)
 │   └── errors/           # Error boundaries (ForbiddenPage /403, NotFoundPage /404)
 ├── router/               # Route declarations
 │   └── index.tsx         # BrowserRouter with RBAC guards
-├── types/                # TypeScript interface definitions (DTOs, Enums, Filters)
-└── utils/                # Utilities (tokenStorage, errorExtractor, formatters, cn)
+├── types/                # Domain-split TypeScript definitions (auth, catalog, category, common, ticket, user)
+└── utils/                # Utilities (tokenStorage, errorExtractor, formatters, ticketHistoryFormatter, cn)
 ```
 
 ### 3.2 State Management & Authentication Lifecycle
@@ -480,7 +486,7 @@ HELPDESK_BOOTSTRAP_ADMIN_EMAIL="durgesh.j.kanzariya@gmail.com"
 HELPDESK_BOOTSTRAP_ADMIN_PASSWORD="CPJUUBGXSlT7AVUP6UxhdAV4n0A2B5NwiAlezqicM18"
 ```
 
-### Frontend Configuration (`helpdesk-frontend/.env`)
+### Frontend Configuration (`frontend/.env`)
 ```env
 VITE_API_BASE_URL=https://localhost:7089
 ```
