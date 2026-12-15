@@ -9,13 +9,17 @@ Full-stack HelpDesk ticketing application built with **ASP.NET Core 10**, **Post
 ```text
 helpdesk-system/
 ├── backend/                  # ASP.NET Core 10 Web API + EF Core (PostgreSQL)
+│   ├── Configuration/        # .env loader, startup config validator, JwtOptions
 │   ├── Controllers/          # Thin REST controllers (Auth, Tickets, Categories, Users, TestSupport)
-│   ├── Services/             # Business rules, AutoAssignment, EmailNotification, Catalog, Auth
+│   ├── Domain/               # Constants (Roles, TicketStatuses, Priorities), ApiException, SLA & safety rules
+│   ├── Extensions/           # DI registration, JWT auth & rate-limiting setup
+│   ├── Middleware/           # Global ProblemDetails exception handler & security headers
+│   ├── Services/             # Feature-grouped business logic (Tickets/, Auth/, Users/, Catalog/, Notifications/)
 │   ├── Validators/           # FluentValidation rules & action filter
-│   ├── Models/ & Data/       # EF Core entities (DateTimeOffset UTC) & HelpDeskDbContext
+│   ├── Models/ & Data/       # One-entity-per-file EF Core models & HelpDeskDbContext
 │   ├── Migrations/           # EF Core schema migrations
 │   └── HelpDeskSystem.Tests/ # xUnit + Moq unit tests with code coverage
-├── helpdesk-frontend/        # React 19 + Vite + TypeScript + Tailwind CSS
+├── frontend/                 # React 19 + Vite + TypeScript + Tailwind CSS
 │   └── src/
 │       ├── pages/            # Dedicated portals for Requester, Assignee, and Admin
 │       ├── components/       # Layouts, route guards, modals, and reusable UI components
@@ -99,7 +103,7 @@ dotnet run --project backend/HelpDeskSystem.csproj -- --bootstrap-admin
 dotnet run --project backend/HelpDeskSystem.csproj --launch-profile http
 
 # Terminal 2 — React Frontend (http://localhost:5173)
-npm --prefix helpdesk-frontend run dev
+npm --prefix frontend run dev
 ```
 
 *(Optional local email testing with `smtp4dev`: run `smtp4dev --smtpport 2525 --urls http://localhost:5000` — [appsettings.Development.json](backend/appsettings.Development.json) is pre-configured for `localhost:2525` when `.env` does not override `Email__*`.)*
@@ -116,7 +120,7 @@ dotnet build backend/HelpDeskSystem.csproj
 dotnet test backend/HelpDeskSystem.Tests/HelpDeskSystem.Tests.csproj --collect:"XPlat Code Coverage"
 
 # Frontend TypeScript check & Vite build
-npm --prefix helpdesk-frontend run build
+npm --prefix frontend run build
 
 # Playwright API tests (isolated disposable PostgreSQL database)
 npm run test:api

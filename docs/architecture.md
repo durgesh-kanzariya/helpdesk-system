@@ -188,12 +188,11 @@ The backend adheres to a clean, multi-layered architecture:
 │ - [Authorize], [Authorize(Roles = "Admin")] filters    │
 │ - No Entity Framework entities exposed to clients      │
 ├────────────────────────────────────────────────────────┤
-│ Application & Domain Service Layer                     │
-│ - AuthService: Registration, password verification, JWT│
-│ - TicketWorkflowService: Transitions, mutations, audit │
-│ - CatalogService: Categories & subcategories hierarchy │
-│ - UserService: Role promotion/demotion, deactivation   │
-│ - AdminBootstrapService: Environment-based seeding     │
+│ Application & Domain Layer                               │
+│ - Services/Auth, Users, Catalog, Notifications         │
+│ - Services/Tickets: Query, Command, Workflow, Comments,│
+│   Attachments, Notifications, Mapper                   │
+│ - Domain/: SafetyHazardRules, SlaPolicy, Status/Roles  │
 ├────────────────────────────────────────────────────────┤
 │ Data Access Layer (Entity Framework Core / Npgsql)     │
 │ - HelpDeskDbContext: Fluent API configuration          │
@@ -206,14 +205,16 @@ The backend adheres to a clean, multi-layered architecture:
 ```
 
 ### 4.2 Middleware Pipeline Order
-In `backend/Program.cs`, middleware order is strictly enforced:
-1. `LoadRootDotEnv()`: Reads environment variables from the repository root.
-2. `app.UseProblemDetails()` / Global Exception Filter: Catches `ApiException`, Postgres unique/foreign key violations, and unhandled errors, transforming them into RFC 7807 Problem Details.
-3. `app.UseCors("Frontend")`: Validates origin against `Cors:AllowedOrigins` (supports `http://localhost:5173`).
-4. `app.UseHttpsRedirection()`: Enforces TLS encryption.
-5. `app.UseAuthentication()`: Decodes JWT Bearer tokens.
-6. `app.UseAuthorization()`: Enforces role permissions and policies.
-7. `app.MapControllers()`: Maps route endpoints.
+In `backend/Program.cs` (with setup extracted to `Configuration/`, `Extensions/`, and `Middleware/`), pipeline order is strictly enforced:
+1. `DotEnvLoader.LoadRootDotEnv()` & `StartupConfigurationValidator.Validate(...)`: Loads `.env` and validates DB/JWT config.
+2. `ExceptionHandlingMiddleware`: Catches `ApiException`, Postgres unique/foreign key/check violations, and unhandled errors, transforming them into RFC 7807 Problem Details.
+3. `SecurityHeadersMiddleware`: Adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `X-XSS-Protection`.
+4. `app.UseCors("Frontend")`: Validates origin against `Cors:AllowedOrigins` (supports `http://localhost:5173`).
+5. `app.UseHttpsRedirection()`: Enforces TLS encryption.
+6. `app.UseRateLimiter()`: Protects `/api/auth/login` against brute-force attempts.
+7. `app.UseAuthentication()`: Decodes JWT Bearer tokens and verifies `IsActive` + `Role` in PostgreSQL (`AuthenticationExtensions`).
+8. `app.UseAuthorization()`: Enforces role permissions and policies.
+9. `app.MapControllers()`: Maps route endpoints.
 
 ---
 
