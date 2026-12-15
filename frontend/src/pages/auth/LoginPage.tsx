@@ -8,6 +8,8 @@ import { Button } from '../../components/common/Button';
 import { Alert } from '../../components/common/Alert';
 import { ArrowRight, Lock, Mail } from 'lucide-react';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -17,28 +19,41 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isSessionExpired = searchParams.get('expired') === 'true';
+
+  const validateForm = (): boolean => {
+    const errors: { email?: string; password?: string } = {};
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      errors.email = 'Please enter your work email address.';
+    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = 'Please enter a valid email address.';
+    }
+
+    if (!password) {
+      errors.password = 'Please enter your password.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setErrorMessage('Please enter your corporate email address.');
-      return;
-    }
-    if (!password) {
-      setErrorMessage('Please enter your account password.');
+    if (!validateForm()) {
       return;
     }
 
     setIsSubmitting(true);
     try {
       const response = await login({
-        email: trimmedEmail,
+        email: email.trim(),
         password,
       });
 
@@ -76,7 +91,7 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in with your corporate credentials to access your support workspace."
+      subtitle="Sign in with your credentials to access your support workspace."
     >
       {isSessionExpired && !errorMessage && (
         <Alert variant="warning">
@@ -90,14 +105,19 @@ export const LoginPage: React.FC = () => {
         </Alert>
       )}
 
-      <form onSubmit={handleLogin} className="space-y-4">
+      <form onSubmit={handleLogin} noValidate className="space-y-4">
         <Input
           data-testid="login-email"
           label="Work Email"
           type="email"
           placeholder="name@company.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            if (errorMessage) setErrorMessage(null);
+          }}
+          error={fieldErrors.email}
           leftIcon={<Mail className="w-4 h-4" />}
           autoComplete="email"
           disabled={isSubmitting}
@@ -110,7 +130,12 @@ export const LoginPage: React.FC = () => {
           type="password"
           placeholder="••••••••"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            if (errorMessage) setErrorMessage(null);
+          }}
+          error={fieldErrors.password}
           leftIcon={<Lock className="w-4 h-4" />}
           enablePasswordToggle
           autoComplete="current-password"

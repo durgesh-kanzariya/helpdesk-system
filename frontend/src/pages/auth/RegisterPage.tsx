@@ -8,6 +8,8 @@ import { Button } from '../../components/common/Button';
 import { Alert } from '../../components/common/Alert';
 import { ArrowRight, CheckCircle2, Lock, Mail, User } from 'lucide-react';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const RegisterPage: React.FC = () => {
   const { register, login } = useAuth();
   const navigate = useNavigate();
@@ -17,8 +19,44 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittingStatus, setSubmittingStatus] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registrationSuccessFallback, setRegistrationSuccessFallback] = useState(false);
+
+  const validateForm = (): boolean => {
+    const errors: { name?: string; email?: string; password?: string } = {};
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName) {
+      errors.name = 'Full name is required.';
+    } else if (trimmedName.length > 120) {
+      errors.name = 'Full name cannot exceed 120 characters.';
+    }
+
+    if (!trimmedEmail) {
+      errors.email = 'Corporate email is required.';
+    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = 'Please enter a valid email address.';
+    } else if (trimmedEmail.length > 320) {
+      errors.email = 'Email address cannot exceed 320 characters.';
+    }
+
+    if (!password) {
+      errors.password = 'Password is required.';
+    } else if (password.length < 8) {
+      errors.password = 'Password must be at least 8 characters long.';
+    } else if (password.length > 128) {
+      errors.password = 'Password cannot exceed 128 characters.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,17 +65,12 @@ export const RegisterPage: React.FC = () => {
     setErrorMessage(null);
     setRegistrationSuccessFallback(false);
 
+    if (!validateForm()) {
+      return;
+    }
+
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
-
-    if (!trimmedName || !trimmedEmail || !password) {
-      setErrorMessage('All registration fields are required.');
-      return;
-    }
-    if (password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters long.');
-      return;
-    }
 
     setIsSubmitting(true);
     setSubmittingStatus('Creating corporate account...');
@@ -109,13 +142,18 @@ export const RegisterPage: React.FC = () => {
             </Alert>
           )}
 
-          <form onSubmit={handleRegister} className="space-y-4">
+          <form onSubmit={handleRegister} noValidate className="space-y-4">
             <Input
               data-testid="register-name"
               label="Full Name"
               placeholder="e.g. Alex Morgan"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                if (errorMessage) setErrorMessage(null);
+              }}
+              error={fieldErrors.name}
               leftIcon={<User className="w-4 h-4" />}
               autoComplete="name"
               disabled={isSubmitting}
@@ -128,7 +166,12 @@ export const RegisterPage: React.FC = () => {
               type="email"
               placeholder="name@company.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                if (errorMessage) setErrorMessage(null);
+              }}
+              error={fieldErrors.email}
               leftIcon={<Mail className="w-4 h-4" />}
               autoComplete="email"
               disabled={isSubmitting}
@@ -139,12 +182,17 @@ export const RegisterPage: React.FC = () => {
               data-testid="register-password"
               label="Password"
               type="password"
-              placeholder="Min 6 characters"
+              placeholder="Min 8 characters"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                if (errorMessage) setErrorMessage(null);
+              }}
+              error={fieldErrors.password}
               leftIcon={<Lock className="w-4 h-4" />}
               enablePasswordToggle
-              helperText="Must be at least 6 characters."
+              helperText="Must be at least 8 characters."
               autoComplete="new-password"
               disabled={isSubmitting}
               required

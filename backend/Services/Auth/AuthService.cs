@@ -66,22 +66,24 @@ public sealed class AuthService : IAuthService
         return ToResponse(user);
     }
 
-    public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    public async Task<LoginAttemptResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = NormalizeEmail(request.Email.Trim());
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail && u.IsActive, cancellationToken);
+            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
 
         // Legacy accounts have no password hash and must set a password before they can sign in.
         if (user?.PasswordHash is null)
         {
-            return null;
+            return new LoginAttemptResult(LoginOutcome.InvalidCredentials, Message: "Invalid email or password.");
         }
 
         var now = DateTimeOffset.UtcNow;
         if (user.LockoutEndUtc.HasValue && user.LockoutEndUtc.Value > now)
         {
-            throw new ApiException(423, "Account is locked due to multiple failed login attempts. Please try again later.");
+            return new LoginAttemptResult(
+                LoginOutcome.AccountLocked,
+                Message: "Account is locked due to multiple failed login attempts. Please try again later.");
         }
 
         var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
@@ -94,7 +96,14 @@ public sealed class AuthService : IAuthService
                 user.FailedLoginAttempts = 0;
             }
             await _context.SaveChangesAsync(cancellationToken);
-            return null;
+            return new LoginAttemptResult(LoginOutcome.InvalidCredentials, Message: "Invalid email or password.");
+        }
+
+        if (!user.IsActive)
+        {
+            return new LoginAttemptResult(
+                LoginOutcome.AccountInactive,
+                Message: "Your account is inactive. Please contact an administrator.");
         }
 
         if (user.FailedLoginAttempts > 0 || user.LockoutEndUtc.HasValue)
@@ -124,10 +133,47 @@ public sealed class AuthService : IAuthService
             expires: expiresAtUtc.UtcDateTime,
             signingCredentials: credentials);
 
-        return new LoginResponse(
+        var response = new LoginResponse(
             new JwtSecurityTokenHandler().WriteToken(token),
             expiresAtUtc.UtcDateTime,
             ToResponse(user));
+
+        return new LoginAttemptResult(LoginOutcome.Succeeded, Response: response);
+    }
+
+    public async Task<AuthUserResponse?> GetCurrentUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+
+        return user is null ? null : ToResponse(user);
+    }
+
+    public async Task<AuthUserResponse?> UpdateProfileAsync(
+        int userId,
+        UpdateProfileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        var trimmedName = request.Name.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedName))
+        {
+            throw new ApiException(400, "Name is required.");
+        }
+
+        user.Name = trimmedName;
+        user.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return ToResponse(user);
     }
 
     private static string NormalizeEmail(string email) => email.ToUpperInvariant();

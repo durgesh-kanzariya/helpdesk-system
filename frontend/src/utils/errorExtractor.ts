@@ -81,6 +81,10 @@ export function extractErrorMessage(error: unknown): string {
           return 'The requested resource was not found.';
         case 409:
           return 'A conflict occurred. The record or identifier already exists.';
+        case 423:
+          return 'Your account is temporarily locked due to too many failed login attempts. Please try again later.';
+        case 429:
+          return 'Too many requests. Please wait a minute before trying again.';
         case 500:
           return 'The server encountered an error. Please try again later.';
         default:

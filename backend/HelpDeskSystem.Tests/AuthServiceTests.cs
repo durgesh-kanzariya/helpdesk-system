@@ -53,12 +53,13 @@ public sealed class AuthServiceTests
         for (var i = 0; i < 5; i++)
         {
             var attempt = await svc.LoginAsync(new LoginRequest { Email = "bob@test.local", Password = "WrongPass!" });
-            Assert.Null(attempt);
+            Assert.Equal(LoginOutcome.InvalidCredentials, attempt.Outcome);
+            Assert.Null(attempt.Response);
         }
 
-        var ex = await Assert.ThrowsAsync<ApiException>(() =>
-            svc.LoginAsync(new LoginRequest { Email = "bob@test.local", Password = "CorrectPass123!" }));
-        Assert.Equal(423, ex.StatusCode);
+        var locked = await svc.LoginAsync(new LoginRequest { Email = "bob@test.local", Password = "CorrectPass123!" });
+        Assert.Equal(LoginOutcome.AccountLocked, locked.Outcome);
+        Assert.Null(locked.Response);
     }
 
     [Fact]
@@ -70,8 +71,25 @@ public sealed class AuthServiceTests
 
         var res = await svc.LoginAsync(new LoginRequest { Email = "CAROL@test.local", Password = "CorrectPass123!" });
 
-        Assert.NotNull(res);
-        Assert.False(string.IsNullOrWhiteSpace(res!.AccessToken));
-        Assert.Equal(Roles.Requester, res.User.Role);
+        Assert.Equal(LoginOutcome.Succeeded, res.Outcome);
+        Assert.NotNull(res.Response);
+        Assert.False(string.IsNullOrWhiteSpace(res.Response!.AccessToken));
+        Assert.Equal(Roles.Requester, res.Response.User.Role);
+    }
+
+    [Fact]
+    public async Task LoginAsync_ReturnsAccountInactive_ForInactiveUserWithValidCredentials()
+    {
+        await using var db = CreateDb(nameof(LoginAsync_ReturnsAccountInactive_ForInactiveUserWithValidCredentials));
+        var svc = CreateService(db);
+        await svc.RegisterAsync(new RegisterRequest { Name = "Dave", Email = "dave@test.local", Password = "CorrectPass123!" });
+
+        var user = await db.Users.SingleAsync();
+        user.IsActive = false;
+        await db.SaveChangesAsync();
+
+        var res = await svc.LoginAsync(new LoginRequest { Email = "dave@test.local", Password = "CorrectPass123!" });
+        Assert.Equal(LoginOutcome.AccountInactive, res.Outcome);
+        Assert.Null(res.Response);
     }
 }
