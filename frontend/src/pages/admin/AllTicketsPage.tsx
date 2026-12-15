@@ -67,29 +67,29 @@ export const AllTicketsPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
       header: 'Subject & Requester',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            By <span className="text-slate-600 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
+          <div className="text-sm text-slate-500 mt-0.5">
+            By <span className="text-slate-700 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
           </div>
         </div>
       ),
     },
     {
-      header: 'Assigned Staff',
+      header: 'Assigned To',
       cell: (ticket) => (
-        <span className="text-xs font-medium text-slate-700">
+        <span className="text-sm font-medium text-slate-700">
           {ticket.assignedUserName || <span className="text-slate-400 italic font-normal">Unassigned</span>}
         </span>
       ),
@@ -105,11 +105,11 @@ export const AllTicketsPage: React.FC = () => {
       className: 'w-28',
     },
     {
-      header: 'Logged Date',
+      header: 'Created',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
+        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
       ),
-      className: 'w-28',
+      className: 'w-32',
     },
   ];
 
@@ -149,8 +149,8 @@ export const AllTicketsPage: React.FC = () => {
       {/* Filter Toolbar */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider">
-            <Filter className="w-3.5 h-3.5 text-slate-400" /> Filter Queue
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <Filter className="w-4 h-4 text-slate-400" /> Filter Queue
           </div>
           {hasActiveFilters && (
             <button

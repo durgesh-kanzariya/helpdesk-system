@@ -46,47 +46,46 @@ export const TicketCommentsSection: React.FC<TicketCommentsSectionProps> = ({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-        <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-slate-400" /> Comments &amp; Communication
+      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <MessageSquare className="w-4 h-4 text-slate-400" /> Comments &amp; Updates
         </h2>
       </div>
 
       <div className="space-y-3">
         {comments.length === 0 ? (
-          <p className="text-xs text-slate-500">No comments yet.</p>
+          <p className="text-base text-slate-500">No comments yet.</p>
         ) : (
           comments.map((c) => (
             <div
               key={c.id}
               className={cn(
-                'rounded-lg border p-3 text-xs space-y-1',
+                'rounded-lg border p-4 space-y-2',
                 c.isInternal ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50/70 border-slate-200'
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-slate-900">{c.authorName}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-semibold text-slate-900">{c.authorName}</span>
                   <Badge variant="default" size="sm">{c.authorRole}</Badge>
-                  <span className="text-slate-400">({c.authorEmail})</span>
                   {c.isInternal && (
-                    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                      <Lock className="w-2.5 h-2.5" /> Internal Note
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                      <Lock className="w-3 h-3" /> Internal Note
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] text-slate-400 shrink-0">
+                <span className="text-sm text-slate-400 shrink-0">
                   {formatDateTime(c.createdAtUtc)}
                 </span>
               </div>
-              <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">{c.body}</p>
+              <p className="text-base text-slate-700 whitespace-pre-wrap leading-relaxed">{c.body}</p>
             </div>
           ))
         )}
       </div>
 
       {!isArchived && (
-        <div className="pt-2 border-t border-slate-100 space-y-2">
+        <div className="pt-3 border-t border-slate-100 space-y-3">
           <Textarea
             label="Add a Comment"
             placeholder="Write a message or update..."
@@ -97,7 +96,7 @@ export const TicketCommentsSection: React.FC<TicketCommentsSectionProps> = ({
           />
           <div className="flex items-center justify-between gap-2">
             {canWork ? (
-              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   data-testid="comment-internal-checkbox"

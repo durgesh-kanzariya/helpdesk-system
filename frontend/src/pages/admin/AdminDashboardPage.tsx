@@ -51,21 +51,21 @@ export const AdminDashboardPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
       header: 'Subject & Requester',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            By <span className="text-slate-600 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
+          <div className="text-sm text-slate-500 mt-0.5">
+            By <span className="text-slate-700 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
           </div>
         </div>
       ),
@@ -73,7 +73,7 @@ export const AdminDashboardPage: React.FC = () => {
     {
       header: 'Assignee',
       cell: (ticket) => (
-        <span className="text-xs text-slate-700 font-medium">
+        <span className="text-sm text-slate-700 font-medium">
           {ticket.assignedUserName || <span className="text-slate-400 italic font-normal">Unassigned</span>}
         </span>
       ),
@@ -89,11 +89,11 @@ export const AdminDashboardPage: React.FC = () => {
       className: 'w-28',
     },
     {
-      header: 'Logged',
+      header: 'Created',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
+        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
       ),
-      className: 'w-28',
+      className: 'w-32',
     },
   ];
 
@@ -212,24 +212,24 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Category Breakdown */}
       {adminReport && adminReport.byCategory.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Category Volume &amp; SLA Report</h3>
+          <h3 className="text-base font-semibold text-slate-900">Category Volume &amp; SLA Report</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-slate-500 uppercase">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-xs text-slate-500 uppercase">
                 <tr>
-                  <th className="py-2 pr-4">Category</th>
-                  <th className="py-2 px-4">Total</th>
-                  <th className="py-2 px-4">Open</th>
-                  <th className="py-2 pl-4">Overdue</th>
+                  <th className="py-2.5 pr-4">Category</th>
+                  <th className="py-2.5 px-4">Total</th>
+                  <th className="py-2.5 px-4">Open</th>
+                  <th className="py-2.5 pl-4">Overdue</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {adminReport.byCategory.map((cat) => (
                   <tr key={cat.categoryId}>
-                    <td className="py-2 pr-4 font-medium text-slate-900">{cat.categoryName}</td>
-                    <td className="py-2 px-4 font-mono text-slate-700">{cat.totalTickets}</td>
-                    <td className="py-2 px-4 font-mono text-slate-700">{cat.openTickets}</td>
-                    <td className="py-2 pl-4 font-mono font-semibold text-rose-600">{cat.overdueTickets}</td>
+                    <td className="py-2.5 pr-4 font-medium text-slate-900">{cat.categoryName}</td>
+                    <td className="py-2.5 px-4 font-mono text-slate-700">{cat.totalTickets}</td>
+                    <td className="py-2.5 px-4 font-mono text-slate-700">{cat.openTickets}</td>
+                    <td className="py-2.5 pl-4 font-mono font-semibold text-rose-600">{cat.overdueTickets}</td>
                   </tr>
                 ))}
               </tbody>
@@ -242,10 +242,10 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Ticket Status Distribution</h3>
-            <p className="text-xs text-slate-500">Live operational breakdown of active tickets</p>
+            <h3 className="text-base font-semibold text-slate-900">Ticket Status Distribution</h3>
+            <p className="text-sm text-slate-500">Live operational breakdown of active tickets</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 font-mono">
+          <span className="text-sm font-semibold text-slate-500 font-mono">
             {stats && stats.totalTickets > 0 ? `${stats.totalTickets} Total Active` : '0 Tickets'}
           </span>
         </div>
@@ -276,13 +276,13 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
 
             {/* Legend: Includes all 5 supported statuses */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 text-sm">
               {stats.statusDistribution.map((item) => (
                 <div key={item.status} className="flex items-center gap-2">
                   <span className={`w-2.5 h-2.5 rounded-full ${item.color} shrink-0`} />
                   <span className="text-slate-600 font-medium">{item.status}:</span>
                   <span className="font-bold text-slate-900">{item.count}</span>
-                  <span className="text-slate-400 text-[11px]">({item.percentage}%)</span>
+                  <span className="text-slate-400 text-xs">({item.percentage}%)</span>
                 </div>
               ))}
             </div>
@@ -298,14 +298,14 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Recent HelpDesk Tickets</h2>
-            <p className="text-xs text-slate-500">Latest tickets submitted across departments</p>
+            <h2 className="text-lg font-semibold text-slate-900">Recent HelpDesk Tickets</h2>
+            <p className="text-sm text-slate-500">Latest tickets submitted across departments</p>
           </div>
           <Link
             to="/admin/tickets"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors"
           >
-            Manage all tickets <ArrowRight className="w-3.5 h-3.5" />
+            Manage all tickets <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 

@@ -41,20 +41,20 @@ export const EmployeeDashboardPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
       header: 'Title & Category',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
+          <div className="text-sm text-slate-500 mt-0.5">
             {ticket.categoryName} &bull; {ticket.subCategoryName}
           </div>
         </div>
@@ -71,9 +71,9 @@ export const EmployeeDashboardPage: React.FC = () => {
       className: 'w-28',
     },
     {
-      header: 'Date Created',
+      header: 'Created',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
+        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
       ),
       className: 'w-32',
     },
@@ -132,14 +132,14 @@ export const EmployeeDashboardPage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Recent Requests</h2>
-            <p className="text-xs text-slate-500">Your latest submitted support requests</p>
+            <h2 className="text-lg font-semibold text-slate-900">Recent Requests</h2>
+            <p className="text-sm text-slate-500">Your latest submitted support requests</p>
           </div>
           <Link
             to="/requests"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors"
           >
-            View all requests <ArrowRight className="w-3.5 h-3.5" />
+            View all requests <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 

@@ -24,21 +24,21 @@ export const AssignedTicketsPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
-      header: 'Task Subject & Requester',
+      header: 'Subject & Requester',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            Requested by <span className="text-slate-600 font-medium">{ticket.createdByName}</span>
+          <div className="text-sm text-slate-500 mt-0.5">
+            Requested by <span className="text-slate-700 font-medium">{ticket.createdByName}</span>
           </div>
         </div>
       ),
@@ -46,7 +46,7 @@ export const AssignedTicketsPage: React.FC = () => {
     {
       header: 'Category',
       cell: (ticket) => (
-        <span className="text-xs text-slate-600 font-medium">
+        <span className="text-sm text-slate-700 font-medium">
           {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
         </span>
       ),
@@ -62,9 +62,9 @@ export const AssignedTicketsPage: React.FC = () => {
       className: 'w-28',
     },
     {
-      header: 'Assigned Date',
+      header: 'Created',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
+        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
       ),
       className: 'w-32',
     },

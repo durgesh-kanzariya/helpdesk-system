@@ -39,7 +39,7 @@ export const PendingAttachmentsPicker: React.FC<PendingAttachmentsPickerProps> =
           />
         </label>
       </div>
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-500">
         Attach photos, screenshots, or documents (max 5 MB each; .png, .jpg, .webp, .pdf, .txt,
         .docx, .xlsx).
       </p>

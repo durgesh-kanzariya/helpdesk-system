@@ -22,35 +22,35 @@ export const MyRequestsPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
       header: 'Subject & Description',
       cell: (ticket) => (
         <div className="max-w-md">
           <div className="font-medium text-slate-900 truncate">{ticket.title}</div>
-          <div className="text-xs text-slate-500 line-clamp-1 mt-0.5">{ticket.description}</div>
+          <div className="text-sm text-slate-500 line-clamp-1 mt-0.5">{ticket.description}</div>
         </div>
       ),
     },
     {
-      header: 'Category & Subcategory',
+      header: 'Category',
       cell: (ticket) => (
-        <span className="text-xs font-medium text-slate-600">
+        <span className="text-sm font-medium text-slate-700">
           {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
         </span>
       ),
     },
     {
-      header: 'Assigned Specialist',
+      header: 'Assigned To',
       cell: (ticket) => (
-        <span className="text-xs text-slate-600">
+        <span className="text-sm text-slate-700">
           {ticket.assignedUserName || <span className="text-slate-400 italic">Unassigned</span>}
         </span>
       ),
@@ -66,9 +66,9 @@ export const MyRequestsPage: React.FC = () => {
       className: 'w-28',
     },
     {
-      header: 'Created Date',
+      header: 'Created',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
+        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
       ),
       className: 'w-32',
     },

@@ -86,7 +86,7 @@ export const UserManagementPage: React.FC = () => {
       cell: (user) => (
         <div>
           <div className="font-semibold text-slate-900">{user.name}</div>
-          <div className="text-xs text-slate-400 mt-0.5">{user.email}</div>
+          <div className="text-sm text-slate-500 mt-0.5">{user.email}</div>
         </div>
       ),
     },
@@ -103,7 +103,7 @@ export const UserManagementPage: React.FC = () => {
             value={user.role}
             onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
             disabled={updateRoleMutation.isPending}
-            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
+            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 focus:border-blue-500 focus:outline-none"
           >
             <option value="Requester">Requester</option>
             <option value="Assignee">Assignee</option>
@@ -116,7 +116,7 @@ export const UserManagementPage: React.FC = () => {
       header: 'Assigned Categories',
       cell: (user) => {
         if (user.role !== 'Assignee') {
-          return <span className="text-xs text-slate-400">—</span>;
+          return <span className="text-sm text-slate-400">—</span>;
         }
         const assignedNames = categories
           .filter((c) => user.assignedCategoryIds?.includes(c.id))
@@ -130,7 +130,7 @@ export const UserManagementPage: React.FC = () => {
                 </Badge>
               ))
             ) : (
-              <span className="text-xs text-amber-600">Unassigned</span>
+              <span className="text-sm text-amber-600">Unassigned</span>
             )}
             <Button
               data-testid={`user-categories-btn-${user.id}`}

@@ -35,7 +35,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
       )}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-wider uppercase text-slate-500">
+        <span className="text-sm font-semibold text-slate-600">
           {title}
         </span>
         <div className={cn('p-2.5 rounded-lg shrink-0', iconAccents[accentColor])}>
@@ -43,8 +43,8 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
         </div>
       </div>
       <div className="mt-3">
-        <div className="text-2xl font-bold tracking-tight text-slate-900">{value}</div>
-        {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
+        <div className="text-3xl font-bold tracking-tight text-slate-900">{value}</div>
+        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
       </div>
     </div>
   );

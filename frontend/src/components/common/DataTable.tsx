@@ -66,7 +66,7 @@ export function DataTable<T>({
 
       {/* Responsive Horizontal Scroll Wrapper */}
       <div className="overflow-x-auto scrollbar-thin">
-        <table className={cn('w-full text-left text-sm text-slate-600', minWidth)}>
+        <table className={cn('w-full text-left text-base text-slate-700', minWidth)}>
           <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
               {columns.map((col, idx) => (
@@ -98,7 +98,7 @@ export function DataTable<T>({
                   <td
                     key={colIdx}
                     className={cn(
-                      'px-5 py-4 whitespace-nowrap text-sm text-slate-800',
+                      'px-5 py-4 whitespace-nowrap text-base text-slate-800',
                       col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left',
                       col.className
                     )}

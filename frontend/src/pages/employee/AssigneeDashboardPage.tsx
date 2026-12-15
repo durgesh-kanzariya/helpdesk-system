@@ -33,17 +33,21 @@ export const AssigneeDashboardPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
-      cell: (ticket) => <span className="font-mono text-xs font-semibold text-slate-500">#{ticket.id}</span>,
-      className: 'w-20',
+      header: 'Reference',
+      cell: (ticket) => (
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
+        </span>
+      ),
+      className: 'w-36',
     },
     {
       header: 'Subject & Requester',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            By <span className="text-slate-600 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
+          <div className="text-sm text-slate-500 mt-0.5">
+            By <span className="text-slate-700 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
           </div>
         </div>
       ),
@@ -60,8 +64,8 @@ export const AssigneeDashboardPage: React.FC = () => {
     },
     {
       header: 'Created',
-      cell: (ticket) => <span className="text-xs text-slate-500">{formatDate(ticket.createdAtUtc)}</span>,
-      className: 'w-28',
+      cell: (ticket) => <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>,
+      className: 'w-32',
     },
   ];
 
@@ -92,7 +96,7 @@ export const AssigneeDashboardPage: React.FC = () => {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Recent Assigned Tickets</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Recent Assigned Tickets</h2>
           {isError && (
             <Button size="sm" variant="outline" onClick={() => refetch()} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
               Retry

@@ -22,21 +22,21 @@ export const ArchivedTicketsPage: React.FC = () => {
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'ID',
+      header: 'Reference',
       cell: (ticket) => (
-        <span className="font-mono text-xs font-semibold text-slate-500">
-          #{ticket.id}
+        <span className="font-mono text-sm font-medium text-slate-600">
+          {ticket.referenceCode || '—'}
         </span>
       ),
-      className: 'w-20',
+      className: 'w-36',
     },
     {
       header: 'Subject & Requester',
       cell: (ticket) => (
         <div>
           <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            By <span className="text-slate-600 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
+          <div className="text-sm text-slate-500 mt-0.5">
+            By <span className="text-slate-700 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
           </div>
         </div>
       ),
@@ -44,7 +44,7 @@ export const ArchivedTicketsPage: React.FC = () => {
     {
       header: 'Assignee',
       cell: (ticket) => (
-        <span className="text-xs text-slate-600">
+        <span className="text-sm text-slate-700">
           {ticket.assignedUserName || <span className="text-slate-400 italic">Unassigned</span>}
         </span>
       ),
@@ -63,11 +63,11 @@ export const ArchivedTicketsPage: React.FC = () => {
     {
       header: 'Archived Date',
       cell: (ticket) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-sm text-slate-500">
           {formatDateTime(ticket.archivedAtUtc || ticket.updatedAtUtc)}
         </span>
       ),
-      className: 'w-44',
+      className: 'w-48',
     },
   ];
 

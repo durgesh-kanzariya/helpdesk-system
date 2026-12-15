@@ -9,9 +9,9 @@ interface TicketDescriptionCardProps {
 
 export const TicketDescriptionCard: React.FC<TicketDescriptionCardProps> = ({ ticket }) => {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-        <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wide">
+    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h2 className="text-base font-semibold text-slate-900">
           Issue Description
         </h2>
         <div className="flex items-center gap-2">
@@ -25,26 +25,28 @@ export const TicketDescriptionCard: React.FC<TicketDescriptionCardProps> = ({ ti
               Overdue
             </Badge>
           )}
-          <span className="font-mono text-xs font-semibold text-slate-500">
-            {ticket.referenceCode || `#${ticket.id}`}
-          </span>
+          {ticket.referenceCode && (
+            <span className="font-mono text-sm font-semibold text-slate-500">
+              {ticket.referenceCode}
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="text-slate-800 text-sm leading-relaxed whitespace-pre-wrap bg-slate-50/60 p-4 rounded-lg border border-slate-100">
+      <div className="text-slate-800 text-base leading-7 whitespace-pre-wrap bg-slate-50/70 p-4 rounded-lg border border-slate-100">
         {ticket.description}
       </div>
 
       {ticket.customFields && Object.keys(ticket.customFields).length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2">
-          <div className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="text-sm font-semibold text-slate-700">
             {ticket.categoryName} Details
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {Object.entries(ticket.customFields).map(([key, val]) => (
               <div key={key}>
-                <span className="text-slate-400 capitalize block">{key}</span>
-                <span className="font-semibold text-slate-800">{val}</span>
+                <span className="text-sm text-slate-500 capitalize block">{key}</span>
+                <span className="text-base font-medium text-slate-900">{val}</span>
               </div>
             ))}
           </div>
@@ -52,13 +54,13 @@ export const TicketDescriptionCard: React.FC<TicketDescriptionCardProps> = ({ ti
       )}
 
       {ticket.status === 'Blocked' && (
-        <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+        <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 text-base text-rose-800 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-1" />
           <div>
             <span className="font-semibold block mb-0.5">
               Ticket Blocked: {ticket.blockingReason || 'Blocked'}
             </span>
-            <p className="opacity-90">
+            <p className="text-sm opacity-90">
               {ticket.blockingNote || 'Awaiting resolution or approval before work can proceed.'}
             </p>
           </div>

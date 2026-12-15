@@ -59,7 +59,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-slate-900 text-sm leading-tight">
+              <h3 className="font-semibold text-slate-900 text-base leading-tight">
                 {category.name}
               </h3>
               {!category.isActive ? (
@@ -72,9 +72,6 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
                 </Badge>
               )}
             </div>
-            <span className="text-[10px] text-slate-400 font-mono">
-              Category ID #{category.id}
-            </span>
           </div>
         </div>
 
@@ -86,7 +83,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
             onClick={() => onEditCategory(category)}
             className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           >
-            <Edit2 className="w-3.5 h-3.5" />
+            <Edit2 className="w-4 h-4" />
           </button>
           <button
             type="button"
@@ -100,19 +97,19 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
             }`}
           >
             {category.isActive ? (
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="w-4 h-4" />
             ) : (
-              <XCircle className="w-3.5 h-3.5" />
+              <XCircle className="w-4 h-4" />
             )}
           </button>
         </div>
       </div>
 
       {/* Subcategories Container */}
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            Configured Subcategories ({category.subcategories.length})
+          <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+            Subcategories ({category.subcategories.length})
           </span>
           <button
             type="button"
@@ -123,16 +120,16 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
                 ? 'Cannot add subcategory to inactive category'
                 : 'Add Subcategory'
             }
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700 disabled:text-slate-300 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 disabled:text-slate-300 disabled:cursor-not-allowed transition-colors"
           >
-            <Plus className="w-3 h-3" />
+            <Plus className="w-4 h-4" />
             Add Subcategory
           </button>
         </div>
 
         {category.subcategories.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center">
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500">
               No subcategories configured for this category.
             </p>
           </div>

@@ -148,7 +148,7 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
     : `Workspace / Requests / ${ticket.referenceCode || `#${ticket.id}`}`;
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <PageHeader
         breadcrumb={breadcrumbText}
         title={ticket.title}
@@ -172,17 +172,9 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 space-y-6">
           <TicketDescriptionCard ticket={ticket} />
-
-          <TicketHistoryTimeline
-            history={historyQuery.data || []}
-            isLoading={historyQuery.isLoading}
-            isError={historyQuery.isError}
-            error={historyQuery.error}
-            onRetry={() => historyQuery.refetch()}
-          />
 
           <TicketCommentsSection
             ticketId={ticket.id}
@@ -199,9 +191,18 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
             isArchived={isArchived}
             onNotify={notify}
           />
+
+          <TicketHistoryTimeline
+            history={historyQuery.data || []}
+            isLoading={historyQuery.isLoading}
+            isError={historyQuery.isError}
+            error={historyQuery.error}
+            onRetry={() => historyQuery.refetch()}
+          />
         </div>
 
-        <TicketPropertiesSidebar
+        <div className="lg:col-span-4">
+          <TicketPropertiesSidebar
           ticket={ticket}
           isAdminView={isAdminView}
           isArchived={isArchived}
@@ -232,7 +233,8 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
               'Ticket restored.'
             )
           }
-        />
+          />
+        </div>
       </div>
 
       <TicketActionModals

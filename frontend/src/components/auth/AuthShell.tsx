@@ -50,11 +50,6 @@ export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, children 
           </div>
         </div>
       </div>
-
-      <div className="relative z-10 hidden items-center justify-between text-xs text-[#777168] lg:flex">
-        <span>HelpDesk System</span>
-        <span>Support, made straightforward</span>
-      </div>
     </aside>
 
     <main className="flex min-h-[calc(100vh-190px)] items-center justify-center bg-[#fffefa] px-6 py-10 sm:px-10 lg:min-h-screen lg:justify-start lg:pl-[clamp(2rem,7vw,7rem)] lg:pr-10 xl:pl-[8vw]">
