@@ -3,10 +3,26 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+    --canvas: #f5f3ed;
+    --paper: #fffefa;
+    --ink: #28251f;
+    --muted: #777168;
+    --line: #e4dfd5;
+    --accent: #a84f36;
+    --accent-dark: #793824;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 min-h-screen antialiased;
+    @apply min-h-screen antialiased;
+    background: var(--canvas);
+    color: var(--ink);
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+
+  button, input, select, textarea { font: inherit; }
+  ::selection { background: #ead0c4; color: var(--ink); }
 }
 
 /* Custom subtle scrollbar */
@@ -18,9 +34,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
+  background: #c9c0b3;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a84f36;
 }
