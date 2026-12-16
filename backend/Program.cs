@@ -42,6 +42,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {
