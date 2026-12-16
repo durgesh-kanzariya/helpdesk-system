@@ -6,6 +6,7 @@ import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
 import { PageHeader } from '../../components/common/PageHeader';
 import { TicketActionModalType, TicketActionModals } from '../../components/tickets/detail/TicketActionModals';
+import { TicketAiInsightsCard } from '../../components/tickets/detail/TicketAiInsightsCard';
 import { TicketAttachmentsSection } from '../../components/tickets/detail/TicketAttachmentsSection';
 import { TicketCommentsSection } from '../../components/tickets/detail/TicketCommentsSection';
 import { TicketDescriptionCard } from '../../components/tickets/detail/TicketDescriptionCard';
@@ -131,6 +132,9 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
     ticket.blockingReason === 'WaitingForApproval' &&
     ticket.createdByUserId !== user?.id;
 
+  const canSummarizeWithAi = user?.role === 'Admin' || user?.role === 'Assignee';
+  const canCheckSimilarTickets = user?.role === 'Assignee' && ticket.assignedUserId === user.id;
+
   const notify = (variant: 'success' | 'error', message: string) =>
     setNotification({ variant, message });
 
@@ -175,6 +179,13 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
           <TicketDescriptionCard ticket={ticket} />
+
+          <TicketAiInsightsCard
+            ticketId={ticket.id}
+            canSummarize={canSummarizeWithAi}
+            canCheckSimilar={canCheckSimilarTickets}
+            isAdminView={isAdminView}
+          />
 
           <TicketCommentsSection
             ticketId={ticket.id}

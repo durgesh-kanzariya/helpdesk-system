@@ -26,3 +26,26 @@ export interface AiAssistResponse {
   ticketDraft?: AiSuggestedTicketDto | null;
   usedFallback: boolean;
 }
+
+export interface AiTicketSummaryResponse {
+  ticketId: number;
+  summary: string;
+  keyPoints: string[];
+  usedFallback: boolean;
+}
+
+export interface SimilarTicketMatch {
+  ticketId: number;
+  referenceCode: string;
+  title: string;
+  status: string;
+  priority: string;
+  similarityScore: number;
+  reason: string;
+}
+
+export interface SimilarTicketsResponse {
+  ticketId: number;
+  matches: SimilarTicketMatch[];
+  usedFallback: boolean;
+}

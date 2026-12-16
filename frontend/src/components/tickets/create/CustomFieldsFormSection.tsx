@@ -30,6 +30,8 @@ export const CustomFieldsFormSection: React.FC<CustomFieldsFormSectionProps> = (
         {fieldSchema.map((field) => (
           <Input
             key={field.key}
+            id={`custom-field-${field.key}`}
+            name={field.key}
             label={field.label}
             required={field.required}
             value={values[field.key] || ''}
