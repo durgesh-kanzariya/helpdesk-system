@@ -36,7 +36,7 @@ test('active status and role changes revoke existing tokens; last active Admin i
 
   expect((await request.patch(`/api/users/${userAuth.userId}/active`, { headers: adminAuth.headers, data: { isActive: false } })).status()).toBe(204);
   expect((await request.get('/api/auth/me', { headers: userAuth.headers })).status()).toBe(401);
-  expect((await request.post('/api/auth/login', { data: { email: userAuth.email, password: userAuth.password } })).status()).toBe(401);
+  expect((await request.post('/api/auth/login', { data: { email: userAuth.email, password: userAuth.password } })).status()).toBe(403);
   expect((await request.patch(`/api/users/${adminAuth.userId}/active`, { headers: adminAuth.headers, data: { isActive: false } })).status()).toBe(409);
   expect((await request.patch(`/api/users/${userAuth.userId}/active`, { headers: adminAuth.headers, data: { isActive: true } })).status()).toBe(204);
 });

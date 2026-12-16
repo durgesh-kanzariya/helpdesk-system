@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test as base, expect, APIRequestContext } from '@playwright/test';
 import { AuthHeaders } from '../utils/tickets-api-client';
+import { createFakeUser } from '../utils/test-data';
 
 export interface TestIdentity {
   userId: number;
@@ -17,10 +17,9 @@ type CustomFixtures = {
 };
 
 async function registerAndLoginUser(request: APIRequestContext): Promise<TestIdentity> {
-  const email = `playwright-${randomBytes(16).toString('hex')}@example.invalid`;
-  const password = `Aa1!${randomBytes(24).toString('hex')}`;
+  const { name, email, password } = createFakeUser();
   const registration = await request.post('/api/Auth/register', {
-    data: { name: 'Playwright User', email, password }
+    data: { name, email, password }
   });
   expect(registration.status()).toBe(201);
   const registeredUser = await registration.json();
