@@ -8,9 +8,9 @@ public static class StartupConfigurationValidator
 {
     public static string? Validate(IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var connectionString = PostgresConnectionStringHelper.Resolve(configuration);
         if (string.IsNullOrWhiteSpace(connectionString))
-            return "Missing ConnectionStrings__DefaultConnection. Copy .env.example to the repository-root .env and configure the PostgreSQL connection string, or set the environment variable.";
+            return "Missing ConnectionStrings__DefaultConnection (or DATABASE_URL). Copy .env.example to the repository-root .env and configure the PostgreSQL connection string, or set the environment variable.";
 
         try
         {

@@ -39,7 +39,7 @@ public static class ApplicationServiceExtensions
                     .AllowAnyMethod());
         });
 
-        var connectionString = configuration.GetConnectionString("DefaultConnection")!;
+        var connectionString = PostgresConnectionStringHelper.Resolve(configuration)!;
         services.AddDbContext<HelpDeskDbContext>(options =>
             options.UseNpgsql(connectionString));
 
@@ -53,6 +53,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IEmailNotificationService, SmtpEmailNotificationService>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+        services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
         services.AddHttpClient();
         services.AddScoped<IAiAssistantService, AiAssistantService>();
         services.AddScoped<CatalogService>();

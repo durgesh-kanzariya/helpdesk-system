@@ -100,3 +100,4 @@ docs/*
 !docs/development-setup.md
 !docs/ticket-workflow.md
 *.tsbuildinfo
+.neon
