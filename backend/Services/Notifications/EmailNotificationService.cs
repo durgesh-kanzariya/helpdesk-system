@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 
 namespace HelpDeskSystem.Services;
@@ -15,6 +17,7 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "HelpDesk System";
     public string? Username { get; set; }
     public string? Password { get; set; }
+    public string? BrevoApiKey { get; set; }
     public string FrontendBaseUrl { get; set; } = "http://localhost:5173";
 }
 
@@ -25,7 +28,8 @@ public interface IEmailNotificationService
 
 public sealed class SmtpEmailNotificationService(
     IOptions<EmailOptions> options,
-    ILogger<SmtpEmailNotificationService> logger) : IEmailNotificationService
+    ILogger<SmtpEmailNotificationService> logger,
+    IHttpClientFactory? httpClientFactory = null) : IEmailNotificationService
 {
     public async Task SendAsync(IEnumerable<string> recipients, string subject, string body, CancellationToken ct = default, bool isHtml = false)
     {
@@ -41,7 +45,8 @@ public sealed class SmtpEmailNotificationService(
         }
 
         var cfg = options.Value;
-        if (!cfg.Enabled || string.IsNullOrWhiteSpace(cfg.SmtpHost))
+        var hasBrevo = !string.IsNullOrWhiteSpace(cfg.BrevoApiKey) && httpClientFactory is not null;
+        if (!cfg.Enabled || (!hasBrevo && string.IsNullOrWhiteSpace(cfg.SmtpHost)))
         {
             logger.LogInformation(
                 "Email notification (SMTP disabled): To={Recipients} Subject={Subject}",
@@ -50,51 +55,118 @@ public sealed class SmtpEmailNotificationService(
             return;
         }
 
-        try
+        _ = Task.Run(async () =>
         {
-            using var message = new MailMessage
+            try
             {
-                From = new MailAddress(cfg.FromAddress, cfg.FromName),
-                Subject = subject,
-                Body = body,
-                IsBodyHtml = isHtml
-            };
-            foreach (var recipient in distinctRecipients)
-            {
-                message.To.Add(recipient);
+                if (hasBrevo)
+                {
+                    await SendViaBrevoAsync(cfg, distinctRecipients, subject, body, isHtml);
+                    return;
+                }
+
+                await SendViaSmtpAsync(cfg, distinctRecipients, subject, body, isHtml);
             }
-
-            using var client = new SmtpClient(cfg.SmtpHost, cfg.SmtpPort)
+            catch (Exception ex)
             {
-                DeliveryMethod = SmtpDeliveryMethod.Network,
-                UseDefaultCredentials = false,
-                EnableSsl = cfg.UseSsl,
-                Timeout = 15000
-            };
-            if (!string.IsNullOrWhiteSpace(cfg.Username))
-            {
-                var password = cfg.Password?.Replace(" ", "");
-                client.Credentials = new NetworkCredential(cfg.Username, password);
+                // Email delivery must never break or delay the main ticket workflow.
+                logger.LogError(
+                    ex,
+                    "Failed to send email notification to {Recipients} with subject {Subject}",
+                    string.Join(", ", distinctRecipients),
+                    subject);
             }
+        });
+        await Task.CompletedTask;
+    }
 
-            logger.LogInformation(
-                "Sending email via {Host}:{Port} (SSL={Ssl}) to {Recipients}",
-                cfg.SmtpHost, cfg.SmtpPort, cfg.UseSsl, string.Join(", ", distinctRecipients));
+    private async Task SendViaBrevoAsync(
+        EmailOptions cfg,
+        List<string> recipients,
+        string subject,
+        string body,
+        bool isHtml)
+    {
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var client = httpClientFactory!.CreateClient();
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
+        req.Headers.TryAddWithoutValidation("api-key", cfg.BrevoApiKey!.Trim());
+        req.Headers.TryAddWithoutValidation("Accept", "application/json");
 
-            await client.SendMailAsync(message, ct);
-            logger.LogInformation(
-                "Sent email notification to {Recipients} with subject {Subject}",
-                string.Join(", ", distinctRecipients),
-                subject);
-        }
-        catch (Exception ex)
+        var payload = isHtml
+            ? new
+            {
+                sender = new { name = cfg.FromName, email = cfg.FromAddress },
+                to = recipients.Select(email => new { email }).ToArray(),
+                subject,
+                htmlContent = body
+            }
+            : (object)new
+            {
+                sender = new { name = cfg.FromName, email = cfg.FromAddress },
+                to = recipients.Select(email => new { email }).ToArray(),
+                subject,
+                textContent = body
+            };
+
+        req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var res = await client.SendAsync(req, timeoutCts.Token);
+        if (!res.IsSuccessStatusCode)
         {
-            // Email delivery must never break the main ticket workflow.
+            var err = await res.Content.ReadAsStringAsync(timeoutCts.Token);
             logger.LogError(
-                ex,
-                "Failed to send email notification to {Recipients} with subject {Subject}",
-                string.Join(", ", distinctRecipients),
-                subject);
+                "Brevo API returned HTTP {StatusCode} for {Recipients}: {Body}",
+                (int)res.StatusCode, string.Join(", ", recipients), err);
+            return;
         }
+
+        logger.LogInformation(
+            "Sent email notification via Brevo to {Recipients} with subject {Subject}",
+            string.Join(", ", recipients),
+            subject);
+    }
+
+    private async Task SendViaSmtpAsync(
+        EmailOptions cfg,
+        List<string> recipients,
+        string subject,
+        string body,
+        bool isHtml)
+    {
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var message = new MailMessage
+        {
+            From = new MailAddress(cfg.FromAddress, cfg.FromName),
+            Subject = subject,
+            Body = body,
+            IsBodyHtml = isHtml
+        };
+        foreach (var recipient in recipients)
+        {
+            message.To.Add(recipient);
+        }
+
+        using var client = new SmtpClient(cfg.SmtpHost, cfg.SmtpPort)
+        {
+            DeliveryMethod = SmtpDeliveryMethod.Network,
+            UseDefaultCredentials = false,
+            EnableSsl = cfg.UseSsl,
+            Timeout = 5000
+        };
+        if (!string.IsNullOrWhiteSpace(cfg.Username))
+        {
+            var password = cfg.Password?.Replace(" ", "");
+            client.Credentials = new NetworkCredential(cfg.Username, password);
+        }
+
+        logger.LogInformation(
+            "Sending email via {Host}:{Port} (SSL={Ssl}) to {Recipients}",
+            cfg.SmtpHost, cfg.SmtpPort, cfg.UseSsl, string.Join(", ", recipients));
+
+        await client.SendMailAsync(message, timeoutCts.Token);
+        logger.LogInformation(
+            "Sent email notification to {Recipients} with subject {Subject}",
+            string.Join(", ", recipients),
+            subject);
     }
 }
