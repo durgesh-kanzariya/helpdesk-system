@@ -22,3 +22,23 @@ public sealed record AiAssistResponse(
     IReadOnlyList<string> SuggestedSteps,
     AiSuggestedTicketDto? TicketDraft,
     bool UsedFallback = false);
+
+public sealed record AiTicketSummaryResponse(
+    int TicketId,
+    string Summary,
+    IReadOnlyList<string> KeyPoints,
+    bool UsedFallback = false);
+
+public sealed record SimilarTicketMatchDto(
+    int TicketId,
+    string ReferenceCode,
+    string Title,
+    string Status,
+    string Priority,
+    int SimilarityScore,
+    string Reason);
+
+public sealed record SimilarTicketsResponse(
+    int TicketId,
+    IReadOnlyList<SimilarTicketMatchDto> Matches,
+    bool UsedFallback = false);
