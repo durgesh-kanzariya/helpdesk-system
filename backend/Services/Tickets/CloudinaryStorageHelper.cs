@@ -77,22 +77,35 @@ public static class CloudinaryStorageHelper
             throw new ApiException(502, "Cloud attachment upload did not return a download URL.");
         }
 
-        return $"{Prefix}{resourceType}|{publicId}|{urlProp.GetString()!}";
+        // Keep StoredFileName well under PostgreSQL's 128-char limit by storing the path after /upload/
+        var secureUrl = urlProp.GetString()!;
+        var uploadMarker = $"/{resourceType}/upload/";
+        var markerIdx = secureUrl.IndexOf(uploadMarker, StringComparison.OrdinalIgnoreCase);
+        var pathPart = markerIdx >= 0 ? secureUrl[(markerIdx + uploadMarker.Length)..] : secureUrl;
+        var record = $"{Prefix}{resourceType}|{pathPart}";
+        return record.Length <= 128 ? record : $"{Prefix}{resourceType}|{folder}/{publicId}{extension.ToLowerInvariant()}";
     }
 
     public static async Task<byte[]> DownloadBytesAsync(
         IHttpClientFactory httpClientFactory,
+        CloudinaryOptions opts,
         string storedRecord,
         CancellationToken ct)
     {
-        var parts = storedRecord.Split('|', 4);
-        if (parts.Length < 4 || string.IsNullOrWhiteSpace(parts[3]))
+        var parts = storedRecord.Split('|', 3);
+        if (parts.Length < 3 || string.IsNullOrWhiteSpace(parts[2]))
         {
             throw new ApiException(404, "Attachment cloud reference is invalid.");
         }
 
+        var resourceType = parts[1];
+        var pathOrUrl = parts[2];
+        var downloadUrl = pathOrUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? pathOrUrl
+            : $"https://res.cloudinary.com/{opts.CloudName.Trim()}/{resourceType}/upload/{pathOrUrl}";
+
         var client = httpClientFactory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, parts[3]);
+        using var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
         request.Headers.UserAgent.ParseAdd("HelpDeskSystem/1.0");
         using var response = await client.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)

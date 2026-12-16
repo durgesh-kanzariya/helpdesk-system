@@ -115,7 +115,8 @@ public sealed class TicketAttachmentService(
 
         if (CloudinaryStorageHelper.IsCloudinaryRecord(attachment.StoredFileName))
         {
-            var bytes = await CloudinaryStorageHelper.DownloadBytesAsync(httpClientFactory, attachment.StoredFileName, ct);
+            var bytes = await CloudinaryStorageHelper.DownloadBytesAsync(
+                httpClientFactory, cloudinaryOptions.Value, attachment.StoredFileName, ct);
             return (bytes, null, attachment.ContentType, attachment.OriginalFileName);
         }
 
