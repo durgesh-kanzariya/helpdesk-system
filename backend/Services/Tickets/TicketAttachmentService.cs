@@ -1,14 +1,18 @@
+using HelpDeskSystem.Configuration;
 using HelpDeskSystem.Contracts;
 using HelpDeskSystem.Data;
 using HelpDeskSystem.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HelpDeskSystem.Services;
 
 public sealed class TicketAttachmentService(
     HelpDeskDbContext db,
     IHostEnvironment hostEnvironment,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    IOptions<CloudinaryOptions> cloudinaryOptions,
+    IHttpClientFactory httpClientFactory)
 {
     private const long MaxAttachmentBytes = 5 * 1024 * 1024;
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -54,13 +58,20 @@ public sealed class TicketAttachmentService(
         if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
             throw new ApiException(400, "Unsupported file type. Allowed: .png, .jpg, .jpeg, .webp, .pdf, .txt, .docx, .xlsx.");
 
-        var root = GetAttachmentRootPath();
-        Directory.CreateDirectory(root);
         var storedName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-        var fullPath = Path.Combine(root, storedName);
-
-        await using (var stream = File.Create(fullPath))
+        if (CloudinaryStorageHelper.IsConfigured(cloudinaryOptions.Value))
         {
+            var publicId = Path.GetFileNameWithoutExtension(storedName);
+            storedName = await CloudinaryStorageHelper.UploadAsync(
+                httpClientFactory, cloudinaryOptions.Value, file, publicId, ext, ct);
+        }
+        else
+        {
+            var root = GetAttachmentRootPath();
+            Directory.CreateDirectory(root);
+            var fullPath = Path.Combine(root, storedName);
+
+            await using var stream = File.Create(fullPath);
             await file.CopyToAsync(stream, ct);
         }
 
@@ -87,7 +98,7 @@ public sealed class TicketAttachmentService(
             .FirstAsync(ct);
     }
 
-    public async Task<(string FilePath, string ContentType, string DownloadName)> GetAttachmentFileAsync(
+    public async Task<(byte[]? FileBytes, string? FilePath, string ContentType, string DownloadName)> GetAttachmentFileAsync(
         int ticketId,
         long attachmentId,
         int actorId,
@@ -102,10 +113,16 @@ public sealed class TicketAttachmentService(
             .FirstOrDefaultAsync(a => a.Id == attachmentId && a.TicketId == ticketId, ct)
             ?? throw new ApiException(404, "Attachment not found.");
 
+        if (CloudinaryStorageHelper.IsCloudinaryRecord(attachment.StoredFileName))
+        {
+            var bytes = await CloudinaryStorageHelper.DownloadBytesAsync(httpClientFactory, attachment.StoredFileName, ct);
+            return (bytes, null, attachment.ContentType, attachment.OriginalFileName);
+        }
+
         var fullPath = Path.Combine(GetAttachmentRootPath(), attachment.StoredFileName);
         if (!File.Exists(fullPath)) throw new ApiException(404, "Attachment file is missing from storage.");
 
-        return (fullPath, attachment.ContentType, attachment.OriginalFileName);
+        return (null, fullPath, attachment.ContentType, attachment.OriginalFileName);
     }
 
     private string GetAttachmentRootPath()

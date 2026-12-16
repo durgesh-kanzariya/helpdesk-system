@@ -1,0 +1,95 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using HelpDeskSystem.Configuration;
+
+namespace HelpDeskSystem.Services;
+
+public static class CloudinaryStorageHelper
+{
+    private const string Prefix = "cloudinary|";
+
+    public static bool IsConfigured(CloudinaryOptions opts) =>
+        opts.Enabled &&
+        !string.IsNullOrWhiteSpace(opts.CloudName) &&
+        !string.IsNullOrWhiteSpace(opts.ApiKey) &&
+        !string.IsNullOrWhiteSpace(opts.ApiSecret) &&
+        !opts.ApiKey.StartsWith("replace-with", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsCloudinaryRecord(string storedFileName) =>
+        storedFileName.StartsWith(Prefix, StringComparison.Ordinal);
+
+    public static string GetResourceType(string extension) =>
+        extension.ToLowerInvariant() switch
+        {
+            ".png" or ".jpg" or ".jpeg" or ".webp" => "image",
+            _ => "raw"
+        };
+
+    public static async Task<string> UploadAsync(
+        IHttpClientFactory httpClientFactory,
+        CloudinaryOptions opts,
+        IFormFile file,
+        string publicId,
+        string extension,
+        CancellationToken ct)
+    {
+        var resourceType = GetResourceType(extension);
+        var folder = string.IsNullOrWhiteSpace(opts.Folder) ? "helpdesk-attachments" : opts.Folder.Trim();
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+
+        // Cloudinary signature: SHA1 of alphabetically sorted params + ApiSecret
+        var toSign = $"folder={folder}&public_id={publicId}&timestamp={timestamp}{opts.ApiSecret.Trim()}";
+        var signature = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(toSign))).ToLowerInvariant();
+
+        var uploadUrl = $"https://api.cloudinary.com/v1_1/{opts.CloudName.Trim()}/{resourceType}/upload";
+        var client = httpClientFactory.CreateClient();
+
+        using var form = new MultipartFormDataContent();
+        await using var fileStream = file.OpenReadStream();
+        using var streamContent = new StreamContent(fileStream);
+        form.Add(streamContent, "file", Path.GetFileName(file.FileName));
+        form.Add(new StringContent(opts.ApiKey.Trim()), "api_key");
+        form.Add(new StringContent(timestamp), "timestamp");
+        form.Add(new StringContent(folder), "folder");
+        form.Add(new StringContent(publicId), "public_id");
+        form.Add(new StringContent(signature), "signature");
+
+        using var response = await client.PostAsync(uploadUrl, form, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new ApiException(502, $"Cloud attachment upload failed ({(int)response.StatusCode}).");
+        }
+
+        using var doc = JsonDocument.Parse(body);
+        if (!doc.RootElement.TryGetProperty("secure_url", out var urlProp) ||
+            string.IsNullOrWhiteSpace(urlProp.GetString()))
+        {
+            throw new ApiException(502, "Cloud attachment upload did not return a download URL.");
+        }
+
+        return $"{Prefix}{resourceType}|{publicId}|{urlProp.GetString()!}";
+    }
+
+    public static async Task<byte[]> DownloadBytesAsync(
+        IHttpClientFactory httpClientFactory,
+        string storedRecord,
+        CancellationToken ct)
+    {
+        var parts = storedRecord.Split('|', 4);
+        if (parts.Length < 4 || string.IsNullOrWhiteSpace(parts[3]))
+        {
+            throw new ApiException(404, "Attachment cloud reference is invalid.");
+        }
+
+        var client = httpClientFactory.CreateClient();
+        using var response = await client.GetAsync(parts[3], ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new ApiException(404, "Attachment file could not be retrieved from cloud storage.");
+        }
+
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+}

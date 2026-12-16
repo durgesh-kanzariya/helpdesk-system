@@ -135,8 +135,10 @@ public sealed class TicketsController(
     [HttpGet("{id:int}/attachments/{attachmentId:long}/download")]
     public async Task<IActionResult> DownloadAttachment(int id, long attachmentId, CancellationToken ct)
     {
-        var (filePath, contentType, downloadName) = await attachmentService.GetAttachmentFileAsync(id, attachmentId, CurrentUserId, IsAdmin, ct);
-        return PhysicalFile(filePath, contentType, downloadName);
+        var (fileBytes, filePath, contentType, downloadName) = await attachmentService.GetAttachmentFileAsync(id, attachmentId, CurrentUserId, IsAdmin, ct);
+        return fileBytes is not null
+            ? File(fileBytes, contentType, downloadName)
+            : PhysicalFile(filePath!, contentType, downloadName);
     }
 
     [HttpGet("reports"), Authorize(Roles = "Admin")]
