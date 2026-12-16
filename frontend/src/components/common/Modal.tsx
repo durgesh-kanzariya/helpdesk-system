@@ -36,14 +36,14 @@ export const Modal: React.FC<ModalProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <DialogPrimitive.Content
             className={cn(
-              'w-full rounded-xl bg-white shadow-xl border border-slate-200 overflow-hidden transition-all animate-in zoom-in-95',
+              'w-full rounded-lg bg-[#fffefa] shadow-2xl border border-[#ded8ce] overflow-hidden transition-all animate-in zoom-in-95',
               maxW[maxWidth]
             )}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-[#eee9e0] px-6 py-4">
               <div>
-                <DialogPrimitive.Title className="text-base font-semibold text-slate-900">
+                <DialogPrimitive.Title className="font-serif text-xl font-medium text-[#28251f]">
                   {title}
                 </DialogPrimitive.Title>
                 {description && (
@@ -56,7 +56,7 @@ export const Modal: React.FC<ModalProps> = ({
                 <button
                   type="button"
                   aria-label="Close"
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -68,7 +68,7 @@ export const Modal: React.FC<ModalProps> = ({
 
             {/* Footer */}
             {footer && (
-              <div className="flex items-center justify-end gap-3 bg-slate-50 px-6 py-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 bg-[#f7f5ef] px-6 py-3 border-t border-[#eee9e0]">
                 {footer}
               </div>
             )}

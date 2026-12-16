@@ -14,7 +14,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full space-y-1.5">
         {label && (
-          <label htmlFor={textareaId} className="block text-sm font-medium text-slate-700">
+          <label htmlFor={textareaId} className="block text-[13px] font-medium text-[#454139]">
             {label}
           </label>
         )}
@@ -23,9 +23,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           rows={rows}
           className={cn(
-            'block w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors',
-            'focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500',
-            'disabled:bg-slate-50 disabled:text-slate-500 disabled:border-slate-200',
+            'block w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] p-3 text-sm text-[#28251f] placeholder:text-[#aaa398] transition-colors',
+            'focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15',
+            'disabled:bg-[#f5f2ec] disabled:text-slate-500 disabled:border-slate-200',
             error && 'border-rose-300 focus:border-rose-500 focus:ring-rose-500',
             className
           )}

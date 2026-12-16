@@ -16,23 +16,23 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const variants = {
-    default: 'bg-slate-100 text-slate-700 border-slate-200',
-    primary: 'bg-blue-50 text-blue-700 border-blue-200',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 border-amber-200',
+    default: 'bg-[#efede7] text-[#625d54] border-[#e4dfd5]',
+    primary: 'bg-[#f5e9e3] text-[#8f422d] border-[#ead8cd]',
+    success: 'bg-[#e9eee7] text-[#53694e] border-[#d8e2d4]',
+    warning: 'bg-[#f4eee0] text-[#86682f] border-[#e9dfc7]',
     danger: 'bg-rose-50 text-rose-700 border-rose-200',
-    info: 'bg-sky-50 text-sky-700 border-sky-200',
-    purple: 'bg-purple-50 text-purple-700 border-purple-200',
+    info: 'bg-[#edf0f0] text-[#536b70] border-[#dce5e4]',
+    purple: 'bg-[#efebf0] text-[#705d75] border-[#e2d9e5]',
   };
 
   const dotColors = {
-    default: 'bg-slate-400',
-    primary: 'bg-blue-500',
-    success: 'bg-emerald-500',
-    warning: 'bg-amber-500',
+    default: 'bg-[#989185]',
+    primary: 'bg-[#a84f36]',
+    success: 'bg-[#71866d]',
+    warning: 'bg-[#b18a47]',
     danger: 'bg-rose-500',
-    info: 'bg-sky-500',
-    purple: 'bg-purple-500',
+    info: 'bg-[#68858a]',
+    purple: 'bg-[#88728e]',
   };
 
   const sizes = {

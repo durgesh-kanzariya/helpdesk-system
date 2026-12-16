@@ -30,13 +30,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-[#a84f36] text-white hover:bg-[#8f422d] focus:ring-[#a84f36] shadow-sm active:bg-[#793824]',
+        'bg-[#a84f36] text-white hover:bg-[#8f422d] focus:ring-[#a84f36] active:bg-[#793824]',
       secondary:
-        'bg-slate-100 text-slate-800 hover:bg-slate-200 focus:ring-slate-400 active:bg-slate-300',
+        'bg-[#efede7] text-[#454139] hover:bg-[#e6e2d9] focus:ring-[#bcb3a6] active:bg-[#ddd8ce]',
       outline:
-        'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus:ring-blue-500 shadow-sm',
+        'border border-[#d8d2c8] bg-[#fffefa] text-[#454139] hover:bg-[#f7f5ef] hover:text-[#28251f] focus:ring-[#a84f36]',
       ghost:
-        'text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-400',
+        'text-[#6d675e] hover:bg-[#f1eee7] hover:text-[#28251f] focus:ring-[#bcb3a6]',
       danger:
         'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500 shadow-sm active:bg-rose-800',
     };

@@ -39,7 +39,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+      <div className="rounded-lg border border-[#e4dfd5] bg-[#fffefa] p-12 text-center">
         <Spinner size="md" label="Loading data..." />
       </div>
     );
@@ -50,15 +50,15 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
+    <div className={cn('overflow-hidden rounded-lg border border-[#e4dfd5] bg-[#fffefa]', className)}>
       {/* Mobile Horizontal Scroll Hint */}
       {showScrollHint && (
-        <div className="sm:hidden flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-100 text-[11px] text-slate-500 font-medium">
+        <div className="sm:hidden flex items-center justify-between px-4 py-2 bg-[#f7f5ef] border-b border-[#eee9e0] text-[11px] text-[#777168] font-medium">
           <span className="flex items-center gap-1.5">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#989185]" />
             Scroll horizontally to view all columns
           </span>
-          <span className="text-slate-400 font-mono text-[10px]">
+          <span className="text-[#989185] font-mono text-[10px]">
             {data.length} {data.length === 1 ? 'row' : 'rows'}
           </span>
         </div>
@@ -66,8 +66,8 @@ export function DataTable<T>({
 
       {/* Responsive Horizontal Scroll Wrapper */}
       <div className="overflow-x-auto scrollbar-thin">
-        <table className={cn('w-full text-left text-base text-slate-700', minWidth)}>
-          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+        <table className={cn('w-full text-left text-sm text-[#454139]', minWidth)}>
+          <thead className="bg-[#f7f5ef] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#898278] border-b border-[#e4dfd5]">
             <tr>
               {columns.map((col, idx) => (
                 <th
@@ -84,13 +84,13 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[#eee9e0]">
             {data.map((row) => (
               <tr
                 key={keyExtractor(row)}
                 onClick={() => onRowClick?.(row)}
                 className={cn(
-                  'transition-colors hover:bg-slate-50/80',
+                  'transition-colors hover:bg-[#faf8f3]',
                   onRowClick && 'cursor-pointer'
                 )}
               >
@@ -98,7 +98,7 @@ export function DataTable<T>({
                   <td
                     key={colIdx}
                     className={cn(
-                      'px-5 py-4 whitespace-nowrap text-base text-slate-800',
+                      'px-5 py-4 whitespace-nowrap text-sm text-[#454139]',
                       col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left',
                       col.className
                     )}

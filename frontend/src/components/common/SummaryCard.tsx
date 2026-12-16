@@ -19,32 +19,32 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
   className,
 }) => {
   const iconAccents = {
-    blue: 'bg-blue-50 text-blue-600',
-    amber: 'bg-amber-50 text-amber-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    rose: 'bg-rose-50 text-rose-600',
-    slate: 'bg-slate-100 text-slate-600',
-    purple: 'bg-purple-50 text-purple-600',
+    blue: 'bg-[#f5e9e3] text-[#a84f36]',
+    amber: 'bg-[#f4eee0] text-[#98743b]',
+    emerald: 'bg-[#e9eee7] text-[#61765c]',
+    rose: 'bg-[#f5e8e4] text-[#a44d3e]',
+    slate: 'bg-[#efede7] text-[#6d675e]',
+    purple: 'bg-[#efebf0] text-[#78647d]',
   };
 
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:shadow-md',
+        'rounded-lg border border-[#e4dfd5] bg-[#fffefa] p-5 transition-colors hover:border-[#cfc5b7]',
         className
       )}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-slate-600">
+        <span className="text-[13px] font-medium text-[#6d675e]">
           {title}
         </span>
-        <div className={cn('p-2.5 rounded-lg shrink-0', iconAccents[accentColor])}>
+        <div className={cn('p-2.5 rounded-md shrink-0', iconAccents[accentColor])}>
           {icon}
         </div>
       </div>
       <div className="mt-3">
-        <div className="text-3xl font-bold tracking-tight text-slate-900">{value}</div>
-        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+        <div className="font-serif text-3xl font-medium tracking-tight text-[#28251f]">{value}</div>
+        {subtitle && <p className="text-xs leading-5 text-[#898278] mt-1">{subtitle}</p>}
       </div>
     </div>
   );
