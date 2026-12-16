@@ -44,7 +44,7 @@ export const AdminLayout: React.FC = () => {
   const { user } = useAuth();
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#f5f3ed]">
       {/* Sidebar */}
       <Sidebar
         items={adminNavItems}
@@ -61,8 +61,8 @@ export const AdminLayout: React.FC = () => {
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
+        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-7 sm:py-8 lg:px-10 lg:py-10">
+          <div className="mx-auto max-w-[1440px]">
             <Outlet />
           </div>
         </main>

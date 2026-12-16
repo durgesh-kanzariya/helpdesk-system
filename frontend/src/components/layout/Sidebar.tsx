@@ -38,21 +38,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar Panel */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-white border-r border-slate-200 transition-transform duration-200 ease-in-out lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#fffefa] border-r border-[#e4dfd5] transition-transform duration-200 ease-in-out lg:static lg:translate-x-0',
           isOpenOnMobile ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         {/* Brand / Logo Header */}
-        <div className="flex h-16 items-center justify-between px-6 border-b border-slate-100">
+        <div className="flex h-[76px] items-center justify-between px-6 border-b border-[#eee9e0]">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#a84f36] text-white">
               <LifeBuoy className="h-5 w-5" />
             </div>
             <div>
-              <span className="font-bold text-slate-900 text-base tracking-tight leading-none block">
+              <span className="font-semibold text-[#28251f] text-base tracking-tight leading-none block">
                 HelpDesk
               </span>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mt-0.5">
+              <span className="text-[10px] font-medium text-[#898278] uppercase tracking-wider block mt-0.5">
                 Enterprise
               </span>
             </div>
@@ -67,10 +67,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Portal Indicator */}
         <div className="px-4 pt-4 pb-2">
-          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 border border-slate-200/60">
-            <span className="text-xs font-semibold text-slate-700">{portalName}</span>
+          <div className="flex items-center justify-between rounded-md bg-[#f7f5ef] px-3 py-2.5 border border-[#e9e4dc]">
+            <span className="text-xs font-semibold text-[#454139]">{portalName}</span>
             {portalBadge && (
-              <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 uppercase tracking-wide">
+              <span className="rounded bg-[#f0e1d9] px-1.5 py-0.5 text-[10px] font-semibold text-[#8f422d] uppercase tracking-wide">
                 {portalBadge}
               </span>
             )}
@@ -103,10 +103,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={onCloseMobile}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                    'flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
                     isActive
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-[#f5e9e3] text-[#8f422d] font-semibold'
+                      : 'text-[#6d675e] hover:bg-[#f7f5ef] hover:text-[#28251f]'
                   )
                 }
               >
@@ -133,15 +133,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-blue-50 text-blue-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-[#f5e9e3] text-[#8f422d] font-semibold'
+                  : 'text-[#6d675e] hover:bg-[#f7f5ef] hover:text-[#28251f]'
               )
             }
           >
             <User className="h-4 w-4 shrink-0" />
             <span>My Profile</span>
           </NavLink>
-          <p className="px-3 text-xs font-medium text-slate-400">HelpDesk System v1.0</p>
+          <p className="px-3 text-xs font-medium text-[#9a9388]">HelpDesk System v1.0</p>
         </div>
       </aside>
     </>
