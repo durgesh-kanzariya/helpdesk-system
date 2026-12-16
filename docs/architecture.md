@@ -88,8 +88,10 @@ graph TD
 frontend/src/
 ├── api/                  # Centralized HTTP client and API services
 │   ├── client.ts         # Axios instance, baseURL, request & response interceptors
-│   └── authApi.ts        # Typed API service for /api/auth endpoints
+│   ├── authApi.ts        # Typed API service for /api/auth endpoints
+│   └── aiApi.ts          # Typed API service for /api/ai/assist endpoint
 ├── components/           # Reusable UI component library
+│   ├── ai/               # Floating HelpDeskAssistantDrawer & chat UI
 │   ├── auth/             # Route guards (ProtectedRoute, PublicRoute) & AuthShell
 │   ├── catalog/          # Category/subcategory cards & modals
 │   ├── common/           # Atoms (Button, Input, Badge, Alert, DataTable, SummaryCard)
@@ -102,12 +104,13 @@ frontend/src/
 │   ├── useTickets.ts     # Barrel re-export for ticket hooks
 │   ├── useCatalog.ts     # Category & subcategory hooks
 │   ├── useUsers.ts       # Admin user management hooks
+│   ├── useAiAssistant.ts # Groq AI chat state, localStorage persistence & draft mapping
 │   └── useAuth.ts        # Typed consumer hook for AuthContext
 ├── pages/                # Screen views
 │   ├── admin/            # Admin console views (Dashboard, Tickets, Catalog, Users)
 │   ├── auth/             # Public screens (LoginPage, RegisterPage)
-│   ├── employee/         # Requester & Assignee portal views (Dashboards, Requests, Assigned, CreateTicket)
-│   ├── shared/           # Shared views across portals (TicketDetailPage)
+│   ├── employee/         # Requester & Assignee portal views (Dashboards, Requests, Assigned, CreateTicket, AssistantPage)
+│   ├── shared/           # Shared views across portals (TicketDetailPage, ProfilePage)
 │   └── errors/           # Error boundaries (ForbiddenPage /403, NotFoundPage /404)
 ├── router/               # Route declarations
 │   └── index.tsx         # BrowserRouter with RBAC guards
@@ -175,9 +178,9 @@ sequenceDiagram
 The frontend router implements a two-gate defense model:
 1. **`PublicRoute`**: Accessible to unauthenticated visitors (`/login`, `/register`, `/`). Automatically redirects authenticated users away from auth screens to their role-appropriate dashboard (`/admin` for Admins, `/assignee` for Assignees, `/requester` for Requesters).
 2. **`ProtectedRoute`**: Enforces authentication and specific role whitelists:
-   - **Requester Portal (`allowedRoles={['Requester']}`)**: `/requester`, `/requests`, `/requests/new`, `/requests/:id`.
-   - **Assignee Portal (`allowedRoles={['Assignee']}`)**: `/assignee`, `/assigned`, `/requests`, `/requests/new`, `/requests/:id`.
-   - **Admin Console (`allowedRoles={['Admin']}`)**: `/admin`, `/admin/tickets`, `/admin/tickets/:id`, `/admin/tickets/archived`, `/admin/catalog`, `/admin/users`.
+   - **Requester Portal (`allowedRoles={['Requester']}`)**: `/requester`, `/requests`, `/requests/new`, `/requests/:id`, `/assistant`, `/profile`.
+   - **Assignee Portal (`allowedRoles={['Assignee']}`)**: `/assignee`, `/assigned`, `/requests`, `/requests/new`, `/requests/:id`, `/assistant`, `/profile`.
+   - **Admin Console (`allowedRoles={['Admin']}`)**: `/admin`, `/admin/tickets`, `/admin/tickets/:id`, `/admin/tickets/archived`, `/admin/catalog`, `/admin/users`, `/profile`.
    - **Cross-Role Violation**: Blocked and redirected to `/403`.
 
 ---
@@ -195,7 +198,7 @@ The backend adheres to a clean, multi-layered architecture:
 │ - No Entity Framework entities exposed to clients      │
 ├────────────────────────────────────────────────────────┤
 │ Application & Domain Layer                               │
-│ - Services/Auth, Users, Catalog, Notifications         │
+│ - Services/Auth, Users, Catalog, Notifications, Ai     │
 │ - Services/Tickets: Query, Command, Workflow, Comments,│
 │   Attachments, Notifications, Mapper                   │
 │ - Domain/: SafetyHazardRules, SlaPolicy, Status/Roles  │

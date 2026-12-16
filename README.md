@@ -9,22 +9,22 @@ Full-stack HelpDesk ticketing application built with **ASP.NET Core 10**, **Post
 ```text
 helpdesk-system/
 ├── backend/                  # ASP.NET Core 10 Web API + EF Core (PostgreSQL)
-│   ├── Configuration/        # .env loader, startup config validator, JwtOptions
-│   ├── Controllers/          # Thin REST controllers (Auth, Tickets, Categories, Users, TestSupport)
+│   ├── Configuration/        # .env loader, startup config validator, JwtOptions, AiOptions
+│   ├── Controllers/          # Thin REST controllers (Auth, Tickets, Categories, Users, Ai, TestSupport)
 │   ├── Domain/               # Constants (Roles, TicketStatuses, Priorities), ApiException, SLA & safety rules
 │   ├── Extensions/           # DI registration, JWT auth & rate-limiting setup
 │   ├── Middleware/           # Global ProblemDetails exception handler & security headers
-│   ├── Services/             # Feature-grouped business logic (Tickets/, Auth/, Users/, Catalog/, Notifications/)
+│   ├── Services/             # Feature-grouped business logic (Tickets/, Auth/, Users/, Catalog/, Notifications/, Ai/)
 │   ├── Validators/           # FluentValidation rules & action filter
 │   ├── Models/ & Data/       # One-entity-per-file EF Core models & HelpDeskDbContext
 │   ├── Migrations/           # EF Core schema migrations
 │   └── HelpDeskSystem.Tests/ # xUnit + Moq unit tests with code coverage
 ├── frontend/                 # React 19 + Vite + TypeScript + Tailwind CSS
 │   └── src/
-│       ├── pages/            # Dedicated portals for Requester, Assignee, and Admin
-│       ├── components/       # Layouts, route guards, modals, and reusable UI components
+│       ├── pages/            # Dedicated portals for Requester, Assignee, Admin, plus shared Profile & AI Assistant
+│       ├── components/       # Layouts, route guards, modals, AI chat drawer, and reusable UI components
 │       ├── api/ & hooks/     # Axios/Fetch clients and TanStack React Query hooks
-│       └── router/           # Role-protected routes (/requester, /assignee, /admin)
+│       └── router/           # Role-protected routes (/requester, /assignee, /admin, /assistant, /profile)
 └── automation/               # Playwright API/UI/Accessibility tests & Postman/Newman suites
 ```
 
@@ -51,8 +51,10 @@ helpdesk-system/
   - Workload-based **Auto-Assignment** on ticket creation and category changes (fewest open tickets in category, excluding creator).
   - Non-blocking **HTML Email Notifications** on created, assigned, status changed, resolved, reopened, approval required, and approval decision events (`smtp4dev` or Gmail SMTP).
   - Admin Operations Dashboard with Unassigned, Pending Approval, Overdue SLA, and Category breakdown reports (`/api/tickets/reports`).
-- **Security & Validation:**
+- **Security, Profile & AI Assistance:**
   - JWT authentication with DB-backed active/role validation, 5-attempt account lockout (`423`), login rate limiting (`429`), security headers, `FluentValidation`, and Swagger UI (`/swagger` in Development).
+  - Self-service **Profile** (`/profile`, `PATCH /api/auth/me`) across all 3 portals to update display name.
+  - **AI HelpDesk Assistant** (`/assistant` + workspace floating drawer, `POST /api/ai/assist`) powered by Groq (`llama-3.1-8b-instant`) with automatic offline fallback, troubleshooting steps, and one-click ticket draft prefill (category, subcategory, subject, description, building/floor/room, safety hazard).
 
 ---
 
@@ -90,6 +92,9 @@ Fill in your PostgreSQL connection string, JWT signing key (at least 32 bytes), 
 | `Email__FromName` | Sender display name | `HelpDesk System` |
 | `Email__Username` | SMTP username (for Gmail/authenticated SMTP) | `your.email@gmail.com` |
 | `Email__Password` | SMTP password or 16-char Gmail App Password | `your-app-password` |
+| `Ai__Enabled` | Enable Groq AI HelpDesk Assistant (`true`/`false`) | `true` |
+| `Ai__GroqApiKey` | Groq API key for AI troubleshooting & ticket prefill | `gsk_...` |
+| `Ai__Model` | Groq chat model ID | `llama-3.1-8b-instant` |
 
 ### 2. Apply Migrations & Bootstrap Initial Admin
 ```powershell
@@ -143,5 +148,5 @@ npx playwright test
 
 ## Known Issues & Deferred Items
 - **Frontend Stack:** Built with React 19 + Vite + TypeScript (instead of Angular).
-- **Deferred Features:** Safety-hazard automatic `High` priority rule, AI-based assistance module, and Docker Compose / `v1.0` release packaging are planned for a later iteration.
+- **Deferred Features:** Safety-hazard automatic `High` priority rule and Docker Compose / `v1.0` release packaging are planned for a later iteration.
 - **Postman Collection:** The Playwright API & UI suites are updated for the 3-role model; the legacy Postman collection in `automation/postman/` may still reference the earlier `Employee` role.
