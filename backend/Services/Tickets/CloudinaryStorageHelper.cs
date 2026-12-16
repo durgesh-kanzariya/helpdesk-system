@@ -48,6 +48,10 @@ public static class CloudinaryStorageHelper
         using var form = new MultipartFormDataContent();
         await using var fileStream = file.OpenReadStream();
         using var streamContent = new StreamContent(fileStream);
+        if (!string.IsNullOrWhiteSpace(file.ContentType))
+        {
+            streamContent.Headers.TryAddWithoutValidation("Content-Type", file.ContentType);
+        }
         form.Add(streamContent, "file", Path.GetFileName(file.FileName));
         form.Add(new StringContent(opts.ApiKey.Trim()), "api_key");
         form.Add(new StringContent(timestamp), "timestamp");
@@ -55,11 +59,15 @@ public static class CloudinaryStorageHelper
         form.Add(new StringContent(publicId), "public_id");
         form.Add(new StringContent(signature), "signature");
 
-        using var response = await client.PostAsync(uploadUrl, form, ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, uploadUrl) { Content = form };
+        request.Headers.UserAgent.ParseAdd("HelpDeskSystem/1.0");
+
+        using var response = await client.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
         {
-            throw new ApiException(502, $"Cloud attachment upload failed ({(int)response.StatusCode}).");
+            var reason = TryExtractErrorMessage(body);
+            throw new ApiException(502, $"Cloud attachment upload failed ({(int)response.StatusCode}): {reason}");
         }
 
         using var doc = JsonDocument.Parse(body);
@@ -84,12 +92,35 @@ public static class CloudinaryStorageHelper
         }
 
         var client = httpClientFactory.CreateClient();
-        using var response = await client.GetAsync(parts[3], ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, parts[3]);
+        request.Headers.UserAgent.ParseAdd("HelpDeskSystem/1.0");
+        using var response = await client.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
             throw new ApiException(404, "Attachment file could not be retrieved from cloud storage.");
         }
 
         return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    private static string TryExtractErrorMessage(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "Empty error response.";
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var err) &&
+                err.TryGetProperty("message", out var msg) &&
+                !string.IsNullOrWhiteSpace(msg.GetString()))
+            {
+                return msg.GetString()!;
+            }
+        }
+        catch
+        {
+            // Ignore non-JSON error body
+        }
+
+        return body.Length <= 180 ? body : body[..180];
     }
 }
