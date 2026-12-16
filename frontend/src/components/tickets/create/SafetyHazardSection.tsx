@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import { Badge } from '../../common/Badge';
 
 interface SafetyHazardSectionProps {
@@ -40,8 +40,8 @@ export const SafetyHazardSection: React.FC<SafetyHazardSectionProps> = ({
       {defaultPriority && (
         <div className="flex items-center justify-between rounded-lg bg-blue-50/70 border border-blue-200 px-4 py-2.5 text-xs text-blue-900">
           <span className="flex items-center gap-1.5 font-medium">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            Automated Default Priority:
+            <Flag className="w-3.5 h-3.5 text-blue-600" />
+            Ticket Priority:
           </span>
           <Badge variant={getPriorityBadgeVariant(effectivePriority)} size="sm">
             {isEscalated ? 'High (Safety Hazard)' : defaultPriority}
