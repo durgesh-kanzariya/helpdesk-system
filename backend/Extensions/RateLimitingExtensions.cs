@@ -13,7 +13,7 @@ public static class RateLimitingExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            var permitLimit = environment.IsDevelopment() || environment.IsEnvironment("Testing") ? 100 : 15;
+            var permitLimit = environment.IsDevelopment() || environment.IsEnvironment("Testing") ? 500 : 15;
 
             options.AddPolicy("login", httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
