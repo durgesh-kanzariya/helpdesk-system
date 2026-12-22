@@ -14,7 +14,7 @@ import { BulkTicketActionBar } from '../../components/tickets/BulkTicketActionBa
 import { formatDate } from '../../utils/formatters';
 import { extractErrorMessage } from '../../utils/errorExtractor';
 import { useAllTickets } from '../../hooks/useTickets';
-import { useCategories } from '../../hooks/useCatalog';
+import { useCatalogTree } from '../../hooks/useCatalog';
 import { useActiveAssignees } from '../../hooks/useUsers';
 import { ticketsApi } from '../../api/ticketsApi';
 import { ticketKeys } from '../../hooks/tickets/ticketKeys';
@@ -31,6 +31,10 @@ export const AllTicketsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [subCategoryFilter, setSubCategoryFilter] = useState('');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [sortOption, setSortOption] = useState('createdAt:desc');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -46,7 +50,7 @@ export const AllTicketsPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCatalogTree();
   const { assignableEmployees } = useActiveAssignees();
   const [sortBy, sortDir] = sortOption.split(':') as [TicketFilterParams['sortBy'], TicketFilterParams['sortDir']];
 
@@ -56,6 +60,10 @@ export const AllTicketsPage: React.FC = () => {
     status: (statusFilter || undefined) as TicketStatus | undefined,
     priority: (priorityFilter || undefined) as TicketPriority | undefined,
     categoryId: categoryFilter ? Number(categoryFilter) : undefined,
+    subCategoryId: subCategoryFilter ? Number(subCategoryFilter) : undefined,
+    assigneeId: assigneeFilter ? Number(assigneeFilter) : undefined,
+    fromUtc: fromDate ? new Date(`${fromDate}T00:00:00.000Z`).toISOString() : undefined,
+    toUtc: toDate ? new Date(`${toDate}T23:59:59.999Z`).toISOString() : undefined,
     search: debouncedSearch || undefined,
     overdueOnly: quickFilter === 'overdue' || undefined,
     unassignedOnly: quickFilter === 'unassigned' || undefined,
@@ -68,7 +76,17 @@ export const AllTicketsPage: React.FC = () => {
   const { data, isLoading, isError, error, refetch } = useAllTickets(filterParams);
   const tickets = data?.items ?? [];
   const allOnPageSelected = tickets.length > 0 && tickets.every((t) => selectedIds.includes(t.id));
-  const hasActiveFilters = Boolean(statusFilter || priorityFilter || categoryFilter || debouncedSearch || quickFilter !== 'all');
+  const hasActiveFilters = Boolean(
+    statusFilter ||
+    priorityFilter ||
+    categoryFilter ||
+    subCategoryFilter ||
+    assigneeFilter ||
+    fromDate ||
+    toDate ||
+    debouncedSearch ||
+    quickFilter !== 'all'
+  );
 
   const handleReset = () => {
     setSearchInput('');
@@ -76,6 +94,10 @@ export const AllTicketsPage: React.FC = () => {
     setStatusFilter('');
     setPriorityFilter('');
     setCategoryFilter('');
+    setSubCategoryFilter('');
+    setAssigneeFilter('');
+    setFromDate('');
+    setToDate('');
     setQuickFilter('all');
     setSortOption('createdAt:desc');
     setPage(1);
@@ -171,6 +193,17 @@ export const AllTicketsPage: React.FC = () => {
     ...categories.map((c) => ({ value: String(c.id), label: c.name })),
   ];
 
+  const selectedCategory = categories.find((c) => String(c.id) === categoryFilter);
+  const subCategoryOptions = [
+    { value: '', label: categoryFilter ? 'All Subcategories' : 'Select a Category first' },
+    ...(selectedCategory?.subcategories || []).map((s) => ({ value: String(s.id), label: s.name })),
+  ];
+
+  const assigneeOptions = [
+    { value: '', label: 'All Assignees' },
+    ...assignableEmployees.map((u) => ({ value: String(u.id), label: u.name })),
+  ];
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -194,12 +227,22 @@ export const AllTicketsPage: React.FC = () => {
         priorityFilter={priorityFilter}
         onPriorityChange={(v) => { setPriorityFilter(v); setPage(1); }}
         categoryFilter={categoryFilter}
-        onCategoryChange={(v) => { setCategoryFilter(v); setPage(1); }}
+        onCategoryChange={(v) => { setCategoryFilter(v); setSubCategoryFilter(''); setPage(1); }}
+        subCategoryFilter={subCategoryFilter}
+        onSubCategoryChange={(v) => { setSubCategoryFilter(v); setPage(1); }}
+        assigneeFilter={assigneeFilter}
+        onAssigneeChange={(v) => { setAssigneeFilter(v); setPage(1); }}
+        fromDate={fromDate}
+        onFromDateChange={(v) => { setFromDate(v); setPage(1); }}
+        toDate={toDate}
+        onToDateChange={(v) => { setToDate(v); setPage(1); }}
         sortOption={sortOption}
         onSortChange={(v) => { setSortOption(v); setPage(1); }}
         quickFilter={quickFilter}
         onQuickFilterChange={(v) => { setQuickFilter(v); setPage(1); }}
         categoryOptions={categoryOptions}
+        subCategoryOptions={subCategoryOptions}
+        assigneeOptions={assigneeOptions}
         hasActiveFilters={hasActiveFilters}
         onReset={handleReset}
       />

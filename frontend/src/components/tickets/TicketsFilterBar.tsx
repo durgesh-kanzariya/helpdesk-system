@@ -14,11 +14,21 @@ interface TicketsFilterBarProps {
   onPriorityChange: (value: string) => void;
   categoryFilter: string;
   onCategoryChange: (value: string) => void;
+  subCategoryFilter: string;
+  onSubCategoryChange: (value: string) => void;
+  assigneeFilter: string;
+  onAssigneeChange: (value: string) => void;
+  fromDate: string;
+  onFromDateChange: (value: string) => void;
+  toDate: string;
+  onToDateChange: (value: string) => void;
   sortOption: string;
   onSortChange: (value: string) => void;
   quickFilter: QuickFilter;
   onQuickFilterChange: (value: QuickFilter) => void;
   categoryOptions: Array<{ value: string; label: string }>;
+  subCategoryOptions: Array<{ value: string; label: string }>;
+  assigneeOptions: Array<{ value: string; label: string }>;
   hasActiveFilters: boolean;
   onReset: () => void;
 }
@@ -56,6 +66,9 @@ const QUICK_FILTERS: Array<{ key: QuickFilter; label: string }> = [
   { key: 'approval', label: 'Pending Approval' },
 ];
 
+const dateInputClass =
+  'w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] px-3 py-2.5 text-sm text-[#28251f] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15';
+
 export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
   searchInput,
   onSearchChange,
@@ -65,11 +78,21 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
   onPriorityChange,
   categoryFilter,
   onCategoryChange,
+  subCategoryFilter,
+  onSubCategoryChange,
+  assigneeFilter,
+  onAssigneeChange,
+  fromDate,
+  onFromDateChange,
+  toDate,
+  onToDateChange,
   sortOption,
   onSortChange,
   quickFilter,
   onQuickFilterChange,
   categoryOptions,
+  subCategoryOptions,
+  assigneeOptions,
   hasActiveFilters,
   onReset,
 }) => (
@@ -82,7 +105,7 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
           data-testid="admin-ticket-search"
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search reference, title, description, or location..."
+          placeholder="Search reference, title, or description..."
           className="w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] pl-9 pr-3 py-2.5 text-sm text-[#28251f] placeholder:text-[#9c958b] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15"
         />
       </div>
@@ -97,6 +120,48 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
       </div>
       <div className="lg:col-span-2">
         <Select value={sortOption} onChange={(e) => onSortChange(e.target.value)} options={SORT_OPTIONS} aria-label="Sort tickets" />
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+      <div className="lg:col-span-3">
+        <Select
+          value={subCategoryFilter}
+          onChange={(e) => onSubCategoryChange(e.target.value)}
+          options={subCategoryOptions}
+          disabled={!categoryFilter}
+          aria-label="Filter by subcategory"
+        />
+      </div>
+      <div className="lg:col-span-3">
+        <Select
+          value={assigneeFilter}
+          onChange={(e) => onAssigneeChange(e.target.value)}
+          options={assigneeOptions}
+          aria-label="Filter by assignee"
+        />
+      </div>
+      <div className="lg:col-span-3 flex items-center gap-2">
+        <span className="text-xs font-medium text-[#6d675e] shrink-0">From</span>
+        <input
+          type="date"
+          data-testid="filter-from-date"
+          aria-label="Created from date"
+          value={fromDate}
+          onChange={(e) => onFromDateChange(e.target.value)}
+          className={dateInputClass}
+        />
+      </div>
+      <div className="lg:col-span-3 flex items-center gap-2">
+        <span className="text-xs font-medium text-[#6d675e] shrink-0">To</span>
+        <input
+          type="date"
+          data-testid="filter-to-date"
+          aria-label="Created to date"
+          value={toDate}
+          onChange={(e) => onToDateChange(e.target.value)}
+          className={dateInputClass}
+        />
       </div>
     </div>
 

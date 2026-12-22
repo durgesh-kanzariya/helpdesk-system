@@ -59,6 +59,10 @@ test.describe('HelpDesk New Features UI (Auth, Analytics, Search, Audit Log)', (
     await page.getByRole('link', { name: 'All Tickets' }).click();
     await expect(page).toHaveURL(/\/admin\/tickets/);
     await expect(page.getByTestId('admin-ticket-search')).toBeVisible();
+    await expect(page.getByLabel('Filter by subcategory')).toBeVisible();
+    await expect(page.getByLabel('Filter by assignee')).toBeVisible();
+    await expect(page.getByTestId('filter-from-date')).toBeVisible();
+    await expect(page.getByTestId('filter-to-date')).toBeVisible();
     await expect(page.getByTestId('quick-filter-overdue')).toBeVisible();
     await expect(page.getByTestId('export-csv-btn')).toBeVisible();
 
