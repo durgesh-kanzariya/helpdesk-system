@@ -16,14 +16,14 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 
-// Employee / Requester / Assignee Pages
-import { EmployeeDashboardPage } from '../pages/employee/EmployeeDashboardPage';
-import { AssigneeDashboardPage } from '../pages/employee/AssigneeDashboardPage';
-import { MyRequestsPage } from '../pages/employee/MyRequestsPage';
-import { CreateTicketPage } from '../pages/employee/CreateTicketPage';
-import { AssistantPage } from '../pages/employee/AssistantPage';
-import { AssignedTicketsPage } from '../pages/employee/AssignedTicketsPage';
-import { TicketDetailPage } from '../pages/shared/TicketDetailPage';
+// Requester, Assignee & Ticket Pages
+import { EmployeeDashboardPage } from '../pages/requester/RequesterDashboardPage';
+import { AssigneeDashboardPage } from '../pages/assignee/AssigneeDashboardPage';
+import { AssignedTicketsPage } from '../pages/assignee/AssignedTicketsPage';
+import { MyRequestsPage } from '../pages/tickets/MyRequestsPage';
+import { CreateTicketPage } from '../pages/tickets/CreateTicketPage';
+import { TicketDetailPage } from '../pages/tickets/TicketDetailPage';
+import { AssistantPage } from '../pages/shared/AssistantPage';
 import { ProfilePage } from '../pages/shared/ProfilePage';
 
 // Admin Pages
