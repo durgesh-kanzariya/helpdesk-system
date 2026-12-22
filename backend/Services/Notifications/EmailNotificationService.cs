@@ -31,6 +31,11 @@ public sealed class SmtpEmailNotificationService(
     ILogger<SmtpEmailNotificationService> logger,
     IHttpClientFactory? httpClientFactory = null) : IEmailNotificationService
 {
+    private static readonly string[] NonRoutableSuffixes = [".demo", ".test", ".local", ".example", ".invalid"];
+
+    private static bool IsNonRoutableDemoAddress(string email) =>
+        NonRoutableSuffixes.Any(suffix => email.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+
     public async Task SendAsync(IEnumerable<string> recipients, string subject, string body, CancellationToken ct = default, bool isHtml = false)
     {
         var distinctRecipients = recipients
@@ -55,17 +60,30 @@ public sealed class SmtpEmailNotificationService(
             return;
         }
 
+        var routableRecipients = distinctRecipients
+            .Where(r => !IsNonRoutableDemoAddress(r))
+            .ToList();
+
+        if (routableRecipients.Count == 0)
+        {
+            logger.LogInformation(
+                "Email notification skipped for demo/non-routable recipients: To={Recipients} Subject={Subject}",
+                string.Join(", ", distinctRecipients),
+                subject);
+            return;
+        }
+
         _ = Task.Run(async () =>
         {
             try
             {
                 if (hasBrevo)
                 {
-                    await SendViaBrevoAsync(cfg, distinctRecipients, subject, body, isHtml);
+                    await SendViaBrevoAsync(cfg, routableRecipients, subject, body, isHtml);
                     return;
                 }
 
-                await SendViaSmtpAsync(cfg, distinctRecipients, subject, body, isHtml);
+                await SendViaSmtpAsync(cfg, routableRecipients, subject, body, isHtml);
             }
             catch (Exception ex)
             {
@@ -73,7 +91,7 @@ public sealed class SmtpEmailNotificationService(
                 logger.LogError(
                     ex,
                     "Failed to send email notification to {Recipients} with subject {Subject}",
-                    string.Join(", ", distinctRecipients),
+                    string.Join(", ", routableRecipients),
                     subject);
             }
         });
