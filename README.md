@@ -137,6 +137,7 @@ npx playwright test
 ---
 
 ## Documentation
+- [Implemented Features](docs/features.md)
 - [Architecture](docs/architecture.md)
 - [Database Schema](docs/database-schema.md)
 - [Ticket Workflow](docs/ticket-workflow.md)
@@ -148,5 +149,5 @@ npx playwright test
 
 ## Known Issues & Deferred Items
 - **Frontend Stack:** Built with React 19 + Vite + TypeScript (instead of Angular).
-- **Deferred Features:** Safety-hazard automatic `High` priority rule and Docker Compose / `v1.0` release packaging are planned for a later iteration.
+- **Deferred Features:** Docker Compose / `v1.0` release packaging is planned for a later iteration.
 - **Postman Collection:** The Playwright API & UI suites are updated for the 3-role model; the legacy Postman collection in `automation/postman/` may still reference the earlier `Employee` role.
