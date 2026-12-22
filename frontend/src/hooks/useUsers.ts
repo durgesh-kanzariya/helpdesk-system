@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usersApi } from '../api/usersApi';
 import { useAuth } from './useAuth';
-import { PageResponse, AdminUserResponse, UserRole } from '../types';
+import { PageResponse, AdminUserResponse, AdminAuditLogResponse, UserRole } from '../types';
 
 export const userKeys = {
   all: ['users'] as const,
   lists: () => [...userKeys.all, 'list'] as const,
   list: (page?: number, pageSize?: number) =>
     [...userKeys.lists(), { page: page ?? 1, pageSize: pageSize ?? 100 }] as const,
+  auditLogs: (page?: number, pageSize?: number) =>
+    [...userKeys.all, 'audit-logs', { page: page ?? 1, pageSize: pageSize ?? 25 }] as const,
 };
 
 /**
@@ -77,6 +79,17 @@ export function useUpdateUserCategories() {
   });
 }
 
+export function useUpdateUserSubCategories() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, subCategoryIds }: { userId: number; subCategoryIds: number[] }) =>
+      usersApi.updateSubCategories(userId, subCategoryIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+}
+
 export function useUpdateReportingManager() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -85,5 +98,26 @@ export function useUpdateReportingManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
     },
+  });
+}
+
+export function useUnlockUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) => usersApi.unlock(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+}
+
+export function useAdminAuditLogs(page: number = 1, pageSize: number = 25, enabled: boolean = true) {
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const isAdmin = user?.role === 'Admin';
+
+  return useQuery<PageResponse<AdminAuditLogResponse>, Error>({
+    queryKey: userKeys.auditLogs(page, pageSize),
+    queryFn: () => usersApi.getAuditLogs(page, pageSize),
+    enabled: isAuthenticated && !isAuthLoading && isAdmin && enabled,
   });
 }

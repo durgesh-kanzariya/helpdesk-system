@@ -1,6 +1,7 @@
 import { AuthUserResponse } from '../types';
 
 const TOKEN_KEY = 'helpdesk_token';
+const REFRESH_TOKEN_KEY = 'helpdesk_refresh_token';
 const USER_KEY = 'helpdesk_user';
 
 const isStorageAvailable = (): boolean => {
@@ -11,9 +12,6 @@ const isStorageAvailable = (): boolean => {
   }
 };
 
-/**
- * Retrieves the stored JWT access token, or null if not found.
- */
 export function getToken(): string | null {
   if (!isStorageAvailable()) return null;
   try {
@@ -23,9 +21,6 @@ export function getToken(): string | null {
   }
 }
 
-/**
- * Stores the JWT access token under the namespaced key.
- */
 export function setToken(token: string): void {
   if (!isStorageAvailable()) return;
   try {
@@ -35,9 +30,24 @@ export function setToken(token: string): void {
   }
 }
 
-/**
- * Retrieves the stored user profile, safely handling missing or malformed data.
- */
+export function getRefreshToken(): string | null {
+  if (!isStorageAvailable()) return null;
+  try {
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setRefreshToken(token: string): void {
+  if (!isStorageAvailable()) return;
+  try {
+    localStorage.setItem(REFRESH_TOKEN_KEY, token);
+  } catch {
+    // Fail silently without crashing in restricted storage environments
+  }
+}
+
 export function getUser(): AuthUserResponse | null {
   if (!isStorageAvailable()) return null;
   try {
@@ -49,11 +59,9 @@ export function getUser(): AuthUserResponse | null {
       return parsed;
     }
 
-    // Malformed schema: purge invalid item
     localStorage.removeItem(USER_KEY);
     return null;
   } catch {
-    // Corrupted JSON: purge invalid item
     try {
       localStorage.removeItem(USER_KEY);
     } catch {
@@ -63,9 +71,6 @@ export function getUser(): AuthUserResponse | null {
   }
 }
 
-/**
- * Stores the authenticated user profile under the namespaced key.
- */
 export function setUser(user: AuthUserResponse): void {
   if (!isStorageAvailable()) return;
   try {
@@ -75,13 +80,11 @@ export function setUser(user: AuthUserResponse): void {
   }
 }
 
-/**
- * Clears both the authentication token and cached user profile together.
- */
 export function clearSession(): void {
   if (!isStorageAvailable()) return;
   try {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
   } catch {
     // Ignore storage errors

@@ -22,8 +22,24 @@ export interface LoginResponse {
   accessToken: string;
   expiresAtUtc: string;
   user: AuthUserResponse;
+  refreshToken?: string;
+  refreshTokenExpiresAtUtc?: string | null;
 }
 
 export interface UpdateProfileRequest {
   name: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
 }

@@ -92,4 +92,81 @@ public sealed class AuthServiceTests
         Assert.Equal(LoginOutcome.AccountInactive, res.Outcome);
         Assert.Null(res.Response);
     }
+
+    [Fact]
+    public async Task RefreshAndLogout_RotateTokens_AndRevokeChainOnReuse()
+    {
+        await using var db = CreateDb(nameof(RefreshAndLogout_RotateTokens_AndRevokeChainOnReuse));
+        var svc = CreateService(db);
+        await svc.RegisterAsync(new RegisterRequest { Name = "Erin", Email = "erin@test.local", Password = "Password123!" });
+
+        var login = await svc.LoginAsync(new LoginRequest { Email = "erin@test.local", Password = "Password123!" });
+        Assert.Equal(LoginOutcome.Succeeded, login.Outcome);
+        Assert.False(string.IsNullOrWhiteSpace(login.Response!.RefreshToken));
+
+        var firstRefresh = login.Response.RefreshToken;
+        var rotated = await svc.RefreshAsync(firstRefresh);
+        Assert.Equal(LoginOutcome.Succeeded, rotated.Outcome);
+        Assert.NotEqual(firstRefresh, rotated.Response!.RefreshToken);
+
+        // Reusing the already-rotated token should fail and revoke the active successor token.
+        var reused = await svc.RefreshAsync(firstRefresh);
+        Assert.Equal(LoginOutcome.InvalidCredentials, reused.Outcome);
+
+        var successorAfterReuse = await svc.RefreshAsync(rotated.Response.RefreshToken);
+        Assert.Equal(LoginOutcome.InvalidCredentials, successorAfterReuse.Outcome);
+
+        // Logout revokes the fresh refresh token.
+        var login2 = await svc.LoginAsync(new LoginRequest { Email = "erin@test.local", Password = "Password123!" });
+        await svc.LogoutAsync(login2.Response!.RefreshToken);
+        var afterLogout = await svc.RefreshAsync(login2.Response.RefreshToken);
+        Assert.Equal(LoginOutcome.InvalidCredentials, afterLogout.Outcome);
+    }
+
+    [Fact]
+    public async Task ChangePassword_VerifiesCurrent_AndRevokesRefreshTokens()
+    {
+        await using var db = CreateDb(nameof(ChangePassword_VerifiesCurrent_AndRevokesRefreshTokens));
+        var svc = CreateService(db);
+        var user = await svc.RegisterAsync(new RegisterRequest { Name = "Frank", Email = "frank@test.local", Password = "OldPassword1!" });
+        var login = await svc.LoginAsync(new LoginRequest { Email = "frank@test.local", Password = "OldPassword1!" });
+
+        await Assert.ThrowsAsync<ApiException>(() =>
+            svc.ChangePasswordAsync(user!.Id, new ChangePasswordRequest("WrongPass!", "NewPassword1!")));
+
+        var changed = await svc.ChangePasswordAsync(user!.Id, new ChangePasswordRequest("OldPassword1!", "NewPassword1!"));
+        Assert.True(changed);
+
+        var refreshAfterChange = await svc.RefreshAsync(login.Response!.RefreshToken);
+        Assert.Equal(LoginOutcome.InvalidCredentials, refreshAfterChange.Outcome);
+
+        var newLogin = await svc.LoginAsync(new LoginRequest { Email = "frank@test.local", Password = "NewPassword1!" });
+        Assert.Equal(LoginOutcome.Succeeded, newLogin.Outcome);
+    }
+
+    [Fact]
+    public async Task AdminUnlock_ClearsLockout_AndRecordsAuditLog()
+    {
+        await using var db = CreateDb(nameof(AdminUnlock_ClearsLockout_AndRecordsAuditLog));
+        var auth = CreateService(db);
+        var admin = await auth.RegisterAsync(new RegisterRequest { Name = "Admin", Email = "admin@test.local", Password = "Password123!" });
+        var user = await auth.RegisterAsync(new RegisterRequest { Name = "Grace", Email = "grace@test.local", Password = "Password123!" });
+
+        var dbUser = await db.Users.SingleAsync(u => u.Id == user!.Id);
+        dbUser.LockoutEndUtc = DateTimeOffset.UtcNow.AddMinutes(15);
+        dbUser.FailedLoginAttempts = 5;
+        await db.SaveChangesAsync();
+
+        var userSvc = new UserService(db);
+        var unlockResult = await userSvc.UnlockAsync(user!.Id, admin!.Id);
+        Assert.Equal(UserManagementResult.Updated, unlockResult);
+
+        var reloaded = await db.Users.SingleAsync(u => u.Id == user.Id);
+        Assert.Null(reloaded.LockoutEndUtc);
+        Assert.Equal(0, reloaded.FailedLoginAttempts);
+
+        var logs = await userSvc.GetAuditLogsAsync(1, 10);
+        Assert.Single(logs.Items);
+        Assert.Equal("AccountUnlocked", logs.Items[0].Action);
+    }
 }

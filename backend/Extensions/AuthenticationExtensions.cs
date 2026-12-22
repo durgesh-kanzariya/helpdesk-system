@@ -54,18 +54,26 @@ public static class AuthenticationExtensions
                         }
 
                         var dbContext = context.HttpContext.RequestServices.GetRequiredService<HelpDeskDbContext>();
-                        var currentUser = await dbContext.Users
-                            .AsNoTracking()
-                            .Where(user => user.Id == userId)
-                            .Select(user => new { user.IsActive, user.Role })
-                            .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
-
-                        var tokenRole = identity!.FindFirstValue(ClaimTypes.Role);
-                        if (currentUser is null ||
-                            !currentUser.IsActive ||
-                            !string.Equals(currentUser.Role, tokenRole, StringComparison.Ordinal))
+                        try
                         {
-                            context.Fail("Account is inactive or its role has changed.");
+                            var currentUser = await dbContext.Users
+                                .AsNoTracking()
+                                .Where(user => user.Id == userId)
+                                .Select(user => new { user.IsActive, user.Role })
+                                .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                            var tokenRole = identity!.FindFirstValue(ClaimTypes.Role);
+                            if (currentUser is null ||
+                                !currentUser.IsActive ||
+                                !string.Equals(currentUser.Role, tokenRole, StringComparison.Ordinal))
+                            {
+                                context.Fail("Account is inactive or its role has changed.");
+                            }
+                        }
+                        catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+                        {
+                            // Client aborted/refreshed the request while validating the JWT; exit cleanly.
+                            context.NoResult();
                         }
                     }
                 };

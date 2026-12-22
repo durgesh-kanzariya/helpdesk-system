@@ -7,7 +7,14 @@ import {
   RegisterRequest,
   UpdateProfileRequest,
 } from '../types';
-import { getToken, setToken, setUser, clearSession } from '../utils/tokenStorage';
+import {
+  getToken,
+  getRefreshToken,
+  setToken,
+  setRefreshToken,
+  setUser,
+  clearSession,
+} from '../utils/tokenStorage';
 import { authApi } from '../api/authApi';
 import { queryClient } from '../queryClient';
 
@@ -99,6 +106,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     queryClient.clear();
     const response = await authApi.login(credentials);
     setToken(response.accessToken);
+    if (response.refreshToken) {
+      setRefreshToken(response.refreshToken);
+    }
     setUser(response.user);
     setUserState(response.user);
     return response;
@@ -120,6 +130,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback((): void => {
+    const refreshToken = getRefreshToken();
+    if (refreshToken) {
+      authApi.logout(refreshToken).catch(() => {
+        // Logout should always succeed locally even if the network call fails.
+      });
+    }
     clearSession();
     queryClient.clear();
     setUserState(null);

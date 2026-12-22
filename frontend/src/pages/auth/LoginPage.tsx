@@ -143,6 +143,15 @@ export const LoginPage: React.FC = () => {
           required
         />
 
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-xs font-medium text-[#a84f36] hover:text-[#793824] hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
         <Button
           data-testid="login-submit"
           type="submit"
