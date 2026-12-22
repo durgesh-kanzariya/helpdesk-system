@@ -38,7 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar Panel */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#fffefa] border-r border-[#e4dfd5] transition-transform duration-200 ease-in-out lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#fffefa] border-r border-[#e4dfd5] transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
           isOpenOnMobile ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -122,16 +122,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </NavLink>
             );
           })}
-        </nav>
-
-        {/* Sidebar Footer info */}
-        <div className="p-3 border-t border-slate-100 space-y-2">
           <NavLink
             to="/profile"
             onClick={onCloseMobile}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
                 isActive
                   ? 'bg-[#f5e9e3] text-[#8f422d] font-semibold'
                   : 'text-[#6d675e] hover:bg-[#f7f5ef] hover:text-[#28251f]'
@@ -141,6 +137,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <User className="h-4 w-4 shrink-0" />
             <span>My Profile</span>
           </NavLink>
+        </nav>
+
+        {/* Sidebar Footer info */}
+        <div className="p-3 border-t border-slate-100">
           <p className="px-3 text-xs font-medium text-[#9a9388]">HelpDesk System v1.0</p>
         </div>
       </aside>
