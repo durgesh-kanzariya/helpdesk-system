@@ -7,12 +7,17 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<AssigneeCategory> AssigneeCategories => Set<AssigneeCategory>();
+    public DbSet<AssigneeSubCategory> AssigneeSubCategories => Set<AssigneeSubCategory>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<SubCategory> SubCategories => Set<SubCategory>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketHistory> TicketHistory => Set<TicketHistory>();
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
     public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +37,12 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
             e.HasKey(x => new { x.UserId, x.CategoryId });
             e.HasOne(x => x.User).WithMany(x => x.AssignedCategories).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Category).WithMany(x => x.Assignees).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AssigneeSubCategory>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.SubCategoryId });
+            e.HasOne(x => x.User).WithMany(x => x.AssignedSubCategories).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.SubCategory).WithMany(x => x.Assignees).HasForeignKey(x => x.SubCategoryId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<Category>(e =>
         {
@@ -109,6 +120,39 @@ public sealed class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> option
             e.HasIndex(x => new { x.TicketId, x.UploadedAtUtc });
             e.HasOne(x => x.Ticket).WithMany(x => x.Attachments).HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RefreshToken>(e =>
+        {
+            e.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            e.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.ExpiresAtUtc });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.ExpiresAtUtc });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminAuditLog>(e =>
+        {
+            e.Property(x => x.Action).HasMaxLength(64).IsRequired();
+            e.Property(x => x.DetailsJson).HasColumnType("jsonb");
+            e.HasIndex(x => x.OccurredAtUtc);
+            e.HasIndex(x => new { x.TargetUserId, x.OccurredAtUtc });
+            e.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.TargetUser).WithMany().HasForeignKey(x => x.TargetUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<UserNotification>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.Type).HasMaxLength(32).IsRequired();
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAtUtc });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Ticket).WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

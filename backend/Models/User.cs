@@ -17,6 +17,7 @@ public sealed class User
     public User? ReportingManager { get; set; }
     public ICollection<User> DirectReports { get; set; } = new List<User>();
     public ICollection<AssigneeCategory> AssignedCategories { get; set; } = new List<AssigneeCategory>();
+    public ICollection<AssigneeSubCategory> AssignedSubCategories { get; set; } = new List<AssigneeSubCategory>();
     public ICollection<Ticket> CreatedTickets { get; set; } = new List<Ticket>();
     public ICollection<Ticket> AssignedTickets { get; set; } = new List<Ticket>();
     public ICollection<TicketHistory> HistoryEntries { get; set; } = new List<TicketHistory>();

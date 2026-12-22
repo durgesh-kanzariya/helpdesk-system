@@ -26,10 +26,12 @@ public sealed class TicketWorkflowService(
         {
             target = await db.Users.FirstOrDefaultAsync(u => u.Id == assigneeId && u.IsActive && u.Role == Roles.Assignee, ct)
                 ?? throw new ApiException(400, "Only active Assignees can be assigned.");
-            var belongsToCategory = await db.AssigneeCategories.AnyAsync(
-                ac => ac.UserId == assigneeId.Value && ac.CategoryId == ticket.CategoryId, ct);
-            if (!belongsToCategory)
-                throw new ApiException(400, "The selected Assignee is not assigned to this ticket's category.");
+            var belongsToScope = await db.AssigneeCategories.AnyAsync(
+                ac => ac.UserId == assigneeId.Value && ac.CategoryId == ticket.CategoryId, ct)
+                || await db.AssigneeSubCategories.AnyAsync(
+                asc => asc.UserId == assigneeId.Value && asc.SubCategoryId == ticket.SubCategoryId, ct);
+            if (!belongsToScope)
+                throw new ApiException(400, "The selected Assignee is not assigned to this ticket's category or subcategory.");
         }
 
         if (assigneeId == actorId) throw new ApiException(400, "Admins cannot assign tickets to themselves.");
@@ -190,17 +192,18 @@ public sealed class TicketWorkflowService(
         bool becameUnassigned = false;
         if (ticket.AssignedUserId.HasValue)
         {
-            var staysEligible = await db.AssigneeCategories.AnyAsync(ac =>
-                ac.UserId == ticket.AssignedUserId.Value &&
-                ac.CategoryId == request.CategoryId &&
-                ac.User.IsActive &&
-                ac.User.Role == Roles.Assignee, ct);
+            var staysEligible = await db.Users.AnyAsync(u =>
+                u.Id == ticket.AssignedUserId.Value &&
+                u.IsActive &&
+                u.Role == Roles.Assignee &&
+                (u.AssignedCategories.Any(ac => ac.CategoryId == request.CategoryId) ||
+                 u.AssignedSubCategories.Any(asc => asc.SubCategoryId == request.SubCategoryId)), ct);
 
             if (!staysEligible)
             {
                 var prevAssigneeId = ticket.AssignedUserId;
                 var prevName = await db.Users.Where(u => u.Id == prevAssigneeId.Value).Select(u => u.Name).FirstOrDefaultAsync(ct);
-                var nextAssigneeId = await autoAssignment.FindBestAssigneeIdAsync(request.CategoryId, ticket.CreatedByUserId, ct);
+                var nextAssigneeId = await autoAssignment.FindBestAssigneeIdAsync(request.CategoryId, ticket.CreatedByUserId, ct, request.SubCategoryId);
                 ticket.AssignedUserId = nextAssigneeId;
 
                 if (nextAssigneeId.HasValue)

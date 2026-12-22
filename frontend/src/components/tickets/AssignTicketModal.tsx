@@ -50,16 +50,25 @@ export const AssignTicketModal: React.FC<AssignTicketModalProps> = ({
   }, [isOpen, ticket.assignedUserId]);
 
   const employeeOptions: SelectOption[] = assignableEmployees
-    .filter(
-      (emp) =>
-        emp.id !== ticket.createdByUserId &&
-        (emp.assignedCategoryIds?.includes(ticket.categoryId) ?? false)
-    )
+    .filter((emp) => {
+      if (emp.id === ticket.createdByUserId) return false;
+      const inMainCategory = emp.assignedCategoryIds?.includes(ticket.categoryId) ?? false;
+      const inExactSubCategory = emp.assignedSubCategoryIds?.includes(ticket.subCategoryId) ?? false;
+      return inMainCategory || inExactSubCategory;
+    })
+    .sort((a, b) => {
+      const aSpec = a.assignedSubCategoryIds?.includes(ticket.subCategoryId) ? 0 : 1;
+      const bSpec = b.assignedSubCategoryIds?.includes(ticket.subCategoryId) ? 0 : 1;
+      return aSpec - bSpec;
+    })
     .map((emp) => {
       const count = emp.openAssignedTicketsCount ?? emp.activeAssignments ?? 0;
+      const isSpecialist = emp.assignedSubCategoryIds?.includes(ticket.subCategoryId) ?? false;
       return {
         value: String(emp.id),
-        label: `${emp.name} (${emp.email})${
+        label: `${isSpecialist ? '★ ' : ''}${emp.name} (${emp.email})${
+          isSpecialist ? ' — Subcategory specialist' : ''
+        }${
           count > 0
             ? ` — ${count} open task${count === 1 ? '' : 's'}`
             : ' — Available'

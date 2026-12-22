@@ -13,4 +13,5 @@ public sealed class SubCategory
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public Category Category { get; set; } = null!;
     public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
+    public ICollection<AssigneeSubCategory> Assignees { get; set; } = new List<AssigneeSubCategory>();
 }

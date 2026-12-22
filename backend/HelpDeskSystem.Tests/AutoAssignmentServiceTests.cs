@@ -59,4 +59,33 @@ public sealed class AutoAssignmentServiceTests
 
         Assert.Null(picked);
     }
+
+    [Fact]
+    public async Task FindBestAssigneeIdAsync_PrefersSubCategorySpecialist_AndFallsBackToMainCategory()
+    {
+        await using var db = CreateDb(nameof(FindBestAssigneeIdAsync_PrefersSubCategorySpecialist_AndFallsBackToMainCategory));
+        var cat = new Category { Id = 1, Name = "Maintenance", NormalizedName = "MAINTENANCE", IsActive = true };
+        var electrical = new SubCategory { Id = 10, CategoryId = 1, Name = "Electrical", NormalizedName = "ELECTRICAL", DefaultPriority = Priorities.High };
+        var plumbing = new SubCategory { Id = 11, CategoryId = 1, Name = "Plumbing", NormalizedName = "PLUMBING", DefaultPriority = Priorities.Medium };
+        var requester = new User { Id = 1, Name = "Req", Email = "r@test.local", NormalizedEmail = "R@TEST.LOCAL", PasswordHash = "x", Role = Roles.Requester, IsActive = true };
+        var generalist = new User { Id = 2, Name = "Gen", Email = "g@test.local", NormalizedEmail = "G@TEST.LOCAL", PasswordHash = "x", Role = Roles.Assignee, IsActive = true };
+        var specialist = new User { Id = 3, Name = "Spec", Email = "s@test.local", NormalizedEmail = "S@TEST.LOCAL", PasswordHash = "x", Role = Roles.Assignee, IsActive = true };
+
+        db.Categories.Add(cat);
+        db.SubCategories.AddRange(electrical, plumbing);
+        db.Users.AddRange(requester, generalist, specialist);
+        db.AssigneeCategories.Add(new AssigneeCategory { UserId = generalist.Id, CategoryId = cat.Id });
+        db.AssigneeSubCategories.Add(new AssigneeSubCategory { UserId = specialist.Id, SubCategoryId = electrical.Id });
+        await db.SaveChangesAsync();
+
+        var svc = new AutoAssignmentService(db);
+
+        // Exact subcategory match picks specialist even though generalist has the main category.
+        var pickedElectrical = await svc.FindBestAssigneeIdAsync(cat.Id, requester.Id, subCategoryId: electrical.Id);
+        Assert.Equal(specialist.Id, pickedElectrical);
+
+        // No specialist for Plumbing → falls back to main category assignee.
+        var pickedPlumbing = await svc.FindBestAssigneeIdAsync(cat.Id, requester.Id, subCategoryId: plumbing.Id);
+        Assert.Equal(generalist.Id, pickedPlumbing);
+    }
 }

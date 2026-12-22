@@ -31,7 +31,7 @@ public sealed class TicketCommandService(
         var (isSafetyHazard, effectivePriority, escalatedBySafetyRule) = SafetyHazardRules.EvaluateSafetyPriority(
             request.IsSafetyHazard, request.Title, request.Description, sub.DefaultPriority);
         var slaHours = SlaPolicy.ResolveSlaHours(sub.Category.SlaHoursJson, effectivePriority);
-        var autoAssigneeId = await autoAssignment.FindBestAssigneeIdAsync(request.CategoryId, actorId, ct);
+        var autoAssigneeId = await autoAssignment.FindBestAssigneeIdAsync(request.CategoryId, actorId, ct, request.SubCategoryId);
 
         var ticket = new Ticket
         {
