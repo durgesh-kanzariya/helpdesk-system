@@ -82,28 +82,7 @@ public sealed class TicketQueryService(HelpDeskDbContext db)
             .Take(5000)
             .ToListAsync(ct);
 
-        var sb = new StringBuilder();
-        sb.AppendLine("ReferenceCode,Title,Status,Priority,SafetyHazard,Category,SubCategory,Requester,Assignee,DueAtUtc,Overdue,CreatedAtUtc,UpdatedAtUtc");
-        var now = DateTimeOffset.UtcNow;
-        foreach (var t in rows)
-        {
-            var isOverdue = t.Status != TicketStatuses.Resolved && t.DueAtUtc < now;
-            sb.Append(Csv(t.ReferenceCode)).Append(',')
-              .Append(Csv(t.Title)).Append(',')
-              .Append(Csv(t.Status)).Append(',')
-              .Append(Csv(t.Priority)).Append(',')
-              .Append(t.IsSafetyHazard ? "Yes" : "No").Append(',')
-              .Append(Csv(t.Category.Name)).Append(',')
-              .Append(Csv(t.SubCategory.Name)).Append(',')
-              .Append(Csv(t.CreatedByUser.Name)).Append(',')
-              .Append(Csv(t.AssignedUser?.Name ?? "Unassigned")).Append(',')
-              .Append(Csv(t.DueAtUtc.ToString("O"))).Append(',')
-              .Append(isOverdue ? "Yes" : "No").Append(',')
-              .Append(Csv(t.CreatedAtUtc.ToString("O"))).Append(',')
-              .Append(Csv(t.UpdatedAtUtc.ToString("O")))
-              .AppendLine();
-        }
-        return sb.ToString();
+        return TicketCsvExporter.BuildCsv(rows);
     }
 
     private IQueryable<Ticket> BuildFilteredQuery(
@@ -170,21 +149,6 @@ public sealed class TicketQueryService(HelpDeskDbContext db)
                     .ThenByDescending(t => t.CreatedAtUtc),
             _ => asc ? q.OrderBy(t => t.CreatedAtUtc) : q.OrderByDescending(t => t.CreatedAtUtc)
         };
-    }
-
-    private static string Csv(string? value)
-    {
-        var raw = value ?? "";
-        // Protect against spreadsheet formula injection.
-        if (raw.Length > 0 && raw[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
-        {
-            raw = $"'{raw}";
-        }
-        if (raw.Contains(',') || raw.Contains('"') || raw.Contains('\n') || raw.Contains('\r'))
-        {
-            return $"\"{raw.Replace("\"", "\"\"")}\"";
-        }
-        return raw;
     }
 
     public async Task<TicketResponse> GetAsync(int id, int actorId, bool admin, CancellationToken ct)
