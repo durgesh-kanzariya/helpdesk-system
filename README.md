@@ -33,8 +33,8 @@ helpdesk-system/
 ## Key Features
 
 - **Three-Role Access Control (`Requester`, `Assignee`, `Admin`):**
-  - Dedicated post-login portals: `/requester`, `/assignee`, and `/admin`.
-  - Admin maps Assignees to specific categories and optional reporting managers.
+  - Dedicated post-login portals: `/requester`, `/assignee`, and `/admin` (plus `/admin/analytics`).
+  - Admin maps Assignees to specific **categories & subcategories** and optional reporting managers.
   - Self-assignment and self-approval are blocked on both API and UI.
 - **Ticket Workflow & Approvals:**
   - Enforced lifecycle: `New → InProgress → Blocked / WaitingForApproval → Resolved → Reopened → InProgress` (invalid direct transitions like `New → Resolved` return `409 Conflict`).
@@ -42,19 +42,23 @@ helpdesk-system/
   - Full audit trail (`TicketHistory`) recording actor name, role, email, previous/new values, and reasons.
 - **Housekeeping & Maintenance Domain Features:**
   - Category-specific dynamic fields (`Building`, `Floor`, `Room`) rendered and validated only when configured on the category.
+  - **Safety Hazard** rules automatically escalate priority to `High` when flagged or when safety keywords are detected.
   - Assignee **Scheduled Visit Date** support per category.
   - Unique ticket reference codes (`HD-YYYY-XXXX`) and SLA deadlines (`DueAtUtc` with Overdue detection, recalculated on priority/category change and reopen).
-- **Communication & Attachments:**
+- **Search, Bulk Actions, Export & Print:**
+  - Keyword search, smart queue filters (**Overdue SLA**, **Unassigned**, **Safety Hazard**, **Pending Approval**), and sorting across queues.
+  - Admin **Bulk Assign**, **Bulk Priority**, **Bulk Archive**, **CSV Export**, and **Print Work Order** view on ticket details.
+- **Communication, Attachments & Notifications:**
   - Public comments and private **Internal Notes** (hidden from Requesters).
-  - File attachments on ticket creation and detail views (5 MB max, extension whitelist, stored outside web root in `App_Data/attachments`).
-- **Automation & Monitoring:**
-  - Workload-based **Auto-Assignment** on ticket creation and category changes (fewest open tickets in category, excluding creator).
-  - Non-blocking **HTML Email Notifications** on created, assigned, status changed, resolved, reopened, approval required, and approval decision events (`smtp4dev` or Gmail SMTP).
-  - Admin Operations Dashboard with Unassigned, Pending Approval, Overdue SLA, and Category breakdown reports (`/api/tickets/reports`).
+  - File attachments on ticket creation and detail views (5 MB max, extension whitelist, stored in `App_Data/attachments` or Cloudinary).
+  - **In-App Notification Bell** (30-second polling with unread badge) and non-blocking **HTML Email Notifications** on created, assigned, status changed, resolved, reopened, approval, and comment events (`smtp4dev`, Gmail SMTP, or Brevo).
+- **Automation & Analytics:**
+  - **Subcategory-First Auto-Assignment** on ticket creation and category changes (picks least-loaded specialist in exact subcategory, falling back to main category, excluding creator).
+  - Admin Operations Dashboard (`/admin`, `/api/tickets/reports`) and dedicated **Performance Analytics** (`/admin/analytics`, `/api/tickets/analytics`) with `7 / 30 / 90 days` KPIs, Assignee Performance, and Subcategory Breakdown tables.
 - **Security, Profile & AI Assistance:**
-  - JWT authentication with DB-backed active/role validation, 5-attempt account lockout (`423`), login rate limiting (`429`), security headers, `FluentValidation`, and Swagger UI (`/swagger` in Development).
-  - Self-service **Profile** (`/profile`, `PATCH /api/auth/me`) across all 3 portals to update display name.
-  - **AI HelpDesk Assistant** (`/assistant` + workspace floating drawer, `POST /api/ai/assist`) powered by Groq (`llama-3.1-8b-instant`) with automatic offline fallback, troubleshooting steps, and one-click ticket draft prefill (category, subcategory, subject, description, building/floor/room, safety hazard).
+  - JWT authentication with **Refresh Token rotation** (reuse detection & revocation on logout/password change/deactivation), 5-attempt account lockout (`423`) with **Admin Unlock**, **Security Audit Log**, login/AI rate limiting (`429`), security headers, `FluentValidation`, and Swagger UI (`/swagger` in Development).
+  - Self-service **Profile** (`/profile`) to update display name or **Change Password**, plus **Forgot / Reset Password** email flow (`/forgot-password`, `/reset-password`).
+  - **AI HelpDesk Assistant** (`/assistant` + workspace floating drawer, `POST /api/ai/assist`) powered by Groq (`llama-3.1-8b-instant`) with automatic offline fallback, troubleshooting steps, one-click ticket draft prefill, and ticket summary/similarity insights.
 
 ---
 
