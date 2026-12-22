@@ -13,6 +13,8 @@ import { PublicRoute } from '../components/auth/PublicRoute';
 // Public & Auth Pages
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 
 // Employee / Requester / Assignee Pages
 import { EmployeeDashboardPage } from '../pages/employee/EmployeeDashboardPage';
@@ -26,6 +28,7 @@ import { ProfilePage } from '../pages/shared/ProfilePage';
 
 // Admin Pages
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminAnalyticsPage } from '../pages/admin/AdminAnalyticsPage';
 import { AllTicketsPage } from '../pages/admin/AllTicketsPage';
 import { ArchivedTicketsPage } from '../pages/admin/ArchivedTicketsPage';
 import { CategoriesCatalogPage } from '../pages/admin/CategoriesCatalogPage';
@@ -62,6 +65,22 @@ export const router = createBrowserRouter([
     element: (
       <PublicRoute>
         <RegisterPage />
+      </PublicRoute>
+    ),
+  },
+  {
+    path: '/forgot-password',
+    element: (
+      <PublicRoute>
+        <ForgotPasswordPage />
+      </PublicRoute>
+    ),
+  },
+  {
+    path: '/reset-password',
+    element: (
+      <PublicRoute>
+        <ResetPasswordPage />
       </PublicRoute>
     ),
   },
@@ -163,6 +182,10 @@ export const router = createBrowserRouter([
       {
         index: true,
         element: <AdminDashboardPage />,
+      },
+      {
+        path: 'analytics',
+        element: <AdminAnalyticsPage />,
       },
       {
         path: 'tickets',

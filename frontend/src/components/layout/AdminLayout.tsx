@@ -9,6 +9,7 @@ import {
   Archive,
   Layers,
   Users,
+  BarChart3,
 } from 'lucide-react';
 
 const adminNavItems: NavItem[] = [
@@ -16,6 +17,11 @@ const adminNavItems: NavItem[] = [
     name: 'Dashboard',
     href: '/admin',
     icon: LayoutDashboard,
+  },
+  {
+    name: 'Analytics',
+    href: '/admin/analytics',
+    icon: BarChart3,
   },
   {
     name: 'All Tickets',

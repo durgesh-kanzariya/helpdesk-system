@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ticketsApi } from '../../api/ticketsApi';
 import { useAuth } from '../useAuth';
-import { AdminReportResponse, TicketStatus } from '../../types';
+import { AdminAnalyticsResponse, AdminReportResponse, TicketStatus } from '../../types';
 import { ticketKeys } from './ticketKeys';
 
 export interface AdminDashboardStats {
@@ -110,6 +110,15 @@ export function useAdminReport() {
   return useQuery<AdminReportResponse, Error>({
     queryKey: ticketKeys.adminReport(),
     queryFn: () => ticketsApi.getAdminReport(),
+    enabled: isAuthenticated && !isAuthLoading && user?.role === 'Admin',
+  });
+}
+
+export function useAdminAnalytics(days = 30) {
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  return useQuery<AdminAnalyticsResponse, Error>({
+    queryKey: [...ticketKeys.all, 'admin-analytics', days],
+    queryFn: () => ticketsApi.getAdminAnalytics(days),
     enabled: isAuthenticated && !isAuthLoading && user?.role === 'Admin',
   });
 }

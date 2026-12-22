@@ -78,3 +78,31 @@ public sealed record AdminReportResponse(
     int OpenTickets,
     int ResolvedTickets,
     IReadOnlyList<CategoryReportItem> ByCategory);
+
+public sealed record AssigneePerformanceItem(
+    int UserId,
+    string Name,
+    string Email,
+    int OpenTickets,
+    int ResolvedTickets,
+    int OverdueTickets);
+
+public sealed record SubcategoryAnalyticsItem(
+    int CategoryId,
+    string CategoryName,
+    int SubCategoryId,
+    string SubCategoryName,
+    int TotalTickets,
+    int OpenTickets,
+    int OverdueTickets);
+
+public sealed record AdminAnalyticsResponse(
+    int Days,
+    int TotalTickets,
+    int ResolvedTickets,
+    int OverdueTickets,
+    int SafetyHazardTickets,
+    double? SlaCompliancePercent,
+    double? ReopenRatePercent,
+    IReadOnlyList<AssigneePerformanceItem> ByAssignee,
+    IReadOnlyList<SubcategoryAnalyticsItem> BySubcategory);
