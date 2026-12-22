@@ -7,6 +7,7 @@ import {
   PageResponse,
   TicketFilterParams,
   TicketResponse,
+  TicketStatus,
 } from '../../types';
 import { isValidTicketId, ticketKeys } from './ticketKeys';
 
@@ -20,13 +21,18 @@ const shouldRetryTicketQuery = (failureCount: number, error: unknown): boolean =
   return failureCount < 1;
 };
 
-export function useMyRequests(page: number = 1, pageSize: number = 25) {
+export function useMyRequests(
+  page: number = 1,
+  pageSize: number = 25,
+  search?: string,
+  status?: TicketStatus
+) {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const userId = user?.id;
 
   return useQuery<PageResponse<TicketResponse>, Error>({
-    queryKey: ticketKeys.myRequests(userId, page, pageSize),
-    queryFn: () => ticketsApi.getMyRequests(page, pageSize),
+    queryKey: ticketKeys.myRequests(userId, page, pageSize, search, status),
+    queryFn: () => ticketsApi.getMyRequests(page, pageSize, search, status),
     enabled: isAuthenticated && !isAuthLoading && !!userId,
   });
 }
@@ -69,13 +75,19 @@ export function useTicketHistory(
   });
 }
 
-export function useAssignedTickets(page: number = 1, pageSize: number = 25) {
+export function useAssignedTickets(
+  page: number = 1,
+  pageSize: number = 25,
+  search?: string,
+  status?: TicketStatus,
+  overdueOnly?: boolean
+) {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const userId = user?.id;
 
   return useQuery<PageResponse<TicketResponse>, Error>({
-    queryKey: ticketKeys.assignedToMe(userId, page, pageSize),
-    queryFn: () => ticketsApi.getAssignedTickets(page, pageSize),
+    queryKey: ticketKeys.assignedToMe(userId, page, pageSize, search, status, overdueOnly),
+    queryFn: () => ticketsApi.getAssignedTickets(page, pageSize, search, status, overdueOnly),
     enabled: isAuthenticated && !isAuthLoading && !!userId,
   });
 }

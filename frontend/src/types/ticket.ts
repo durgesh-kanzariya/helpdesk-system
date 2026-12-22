@@ -168,4 +168,48 @@ export interface TicketFilterParams {
   assigneeId?: number;
   fromUtc?: string;
   toUtc?: string;
+  search?: string;
+  overdueOnly?: boolean;
+  unassignedOnly?: boolean;
+  safetyHazardOnly?: boolean;
+  pendingApprovalOnly?: boolean;
+  sortBy?: 'createdAt' | 'updatedAt' | 'dueAt' | 'priority' | 'status';
+  sortDir?: 'asc' | 'desc';
+}
+
+export interface BulkActionResult {
+  succeededCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
+export interface AssigneePerformanceItem {
+  userId: number;
+  name: string;
+  email: string;
+  openTickets: number;
+  resolvedTickets: number;
+  overdueTickets: number;
+}
+
+export interface SubcategoryAnalyticsItem {
+  categoryId: number;
+  categoryName: string;
+  subCategoryId: number;
+  subCategoryName: string;
+  totalTickets: number;
+  openTickets: number;
+  overdueTickets: number;
+}
+
+export interface AdminAnalyticsResponse {
+  days: number;
+  totalTickets: number;
+  resolvedTickets: number;
+  overdueTickets: number;
+  safetyHazardTickets: number;
+  slaCompliancePercent: number | null;
+  reopenRatePercent: number | null;
+  byAssignee: AssigneePerformanceItem[];
+  bySubcategory: SubcategoryAnalyticsItem[];
 }

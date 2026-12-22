@@ -1,0 +1,128 @@
+import React from 'react';
+import { Search, RotateCcw } from 'lucide-react';
+import { Button } from '../common/Button';
+import { Select } from '../common/Select';
+
+export type QuickFilter = 'all' | 'overdue' | 'unassigned' | 'safety' | 'approval';
+
+interface TicketsFilterBarProps {
+  searchInput: string;
+  onSearchChange: (value: string) => void;
+  statusFilter: string;
+  onStatusChange: (value: string) => void;
+  priorityFilter: string;
+  onPriorityChange: (value: string) => void;
+  categoryFilter: string;
+  onCategoryChange: (value: string) => void;
+  sortOption: string;
+  onSortChange: (value: string) => void;
+  quickFilter: QuickFilter;
+  onQuickFilterChange: (value: QuickFilter) => void;
+  categoryOptions: Array<{ value: string; label: string }>;
+  hasActiveFilters: boolean;
+  onReset: () => void;
+}
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'All Statuses' },
+  { value: 'New', label: 'New' },
+  { value: 'InProgress', label: 'In Progress' },
+  { value: 'Blocked', label: 'Blocked' },
+  { value: 'Resolved', label: 'Resolved' },
+  { value: 'Reopened', label: 'Reopened' },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: '', label: 'All Priorities' },
+  { value: 'Critical', label: 'Critical' },
+  { value: 'High', label: 'High' },
+  { value: 'Medium', label: 'Medium' },
+  { value: 'Low', label: 'Low' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'Newest First' },
+  { value: 'createdAt:asc', label: 'Oldest First' },
+  { value: 'updatedAt:desc', label: 'Recently Updated' },
+  { value: 'dueAt:asc', label: 'SLA Due Soonest' },
+  { value: 'priority:desc', label: 'Highest Priority' },
+];
+
+const QUICK_FILTERS: Array<{ key: QuickFilter; label: string }> = [
+  { key: 'all', label: 'All Tickets' },
+  { key: 'overdue', label: 'Overdue SLA' },
+  { key: 'unassigned', label: 'Unassigned' },
+  { key: 'safety', label: 'Safety Hazard' },
+  { key: 'approval', label: 'Pending Approval' },
+];
+
+export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
+  searchInput,
+  onSearchChange,
+  statusFilter,
+  onStatusChange,
+  priorityFilter,
+  onPriorityChange,
+  categoryFilter,
+  onCategoryChange,
+  sortOption,
+  onSortChange,
+  quickFilter,
+  onQuickFilterChange,
+  categoryOptions,
+  hasActiveFilters,
+  onReset,
+}) => (
+  <div className="rounded-xl border border-[#e4dfd5] bg-[#fffefa] p-4 shadow-sm space-y-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+      <div className="relative sm:col-span-2 lg:col-span-4">
+        <Search className="w-4 h-4 text-[#898278] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="search"
+          data-testid="admin-ticket-search"
+          value={searchInput}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search reference, title, description, or location..."
+          className="w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] pl-9 pr-3 py-2.5 text-sm text-[#28251f] placeholder:text-[#9c958b] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15"
+        />
+      </div>
+      <div className="lg:col-span-2">
+        <Select value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} options={STATUS_OPTIONS} aria-label="Filter by status" />
+      </div>
+      <div className="lg:col-span-2">
+        <Select value={priorityFilter} onChange={(e) => onPriorityChange(e.target.value)} options={PRIORITY_OPTIONS} aria-label="Filter by priority" />
+      </div>
+      <div className="lg:col-span-2">
+        <Select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} options={categoryOptions} aria-label="Filter by category" />
+      </div>
+      <div className="lg:col-span-2">
+        <Select value={sortOption} onChange={(e) => onSortChange(e.target.value)} options={SORT_OPTIONS} aria-label="Sort tickets" />
+      </div>
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2">
+        {QUICK_FILTERS.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            data-testid={`quick-filter-${chip.key}`}
+            onClick={() => onQuickFilterChange(chip.key)}
+            className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors cursor-pointer ${
+              quickFilter === chip.key
+                ? 'bg-[#a84f36] text-white border-[#a84f36]'
+                : 'bg-[#f5f3ed] text-[#5c564e] border-[#e4dfd5] hover:bg-[#ebe7de]'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+      {hasActiveFilters && (
+        <Button variant="outline" size="sm" onClick={onReset} leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
+          Reset
+        </Button>
+      )}
+    </div>
+  </div>
+);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Printer } from 'lucide-react';
 import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -157,7 +157,16 @@ export const TicketDetailPage: React.FC<TicketDetailPageProps> = ({ portal = 'em
         breadcrumb={breadcrumbText}
         title={ticket.title}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 print:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="print-work-order-btn"
+              onClick={() => window.print()}
+              leftIcon={<Printer className="w-4 h-4" />}
+            >
+              Print Work Order
+            </Button>
             <Button
               variant="outline"
               size="sm"

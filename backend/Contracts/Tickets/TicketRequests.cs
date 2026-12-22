@@ -37,3 +37,21 @@ public sealed record TicketReasonRequest([StringLength(1000)] string? Reason);
 public sealed record TicketRejectRequest([Required, StringLength(1000, MinimumLength = 1)] string Reason);
 
 public sealed record TicketScheduledVisitRequest(DateTimeOffset? ScheduledVisitDateUtc);
+
+public sealed record BulkAssignRequest(
+    [Required] IReadOnlyList<int> TicketIds,
+    int? AssignedUserId);
+
+public sealed record BulkPriorityRequest(
+    [Required] IReadOnlyList<int> TicketIds,
+    [Required] string Priority,
+    [Required, StringLength(1000, MinimumLength = 1)] string Reason);
+
+public sealed record BulkArchiveRequest(
+    [Required] IReadOnlyList<int> TicketIds,
+    [StringLength(1000)] string? Reason);
+
+public sealed record BulkActionResult(
+    int SucceededCount,
+    int SkippedCount,
+    IReadOnlyList<string> Errors);

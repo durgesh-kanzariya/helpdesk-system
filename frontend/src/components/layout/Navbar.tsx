@@ -2,6 +2,7 @@ import React from 'react';
 import { Menu, LogOut, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { AuthUserResponse } from '../../types';
 import { Badge } from '../common/Badge';
+import { NotificationBell } from './NotificationBell';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -25,7 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-[#e4dfd5] bg-[#fffefa]/95 px-4 sm:px-7 backdrop-blur">
+    <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-[#e4dfd5] bg-[#fffefa]/95 px-4 sm:px-7 backdrop-blur print:hidden">
       <div className="flex items-center gap-3">
         <button
           data-testid="mobile-menu-button"
@@ -48,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Right User & Actions Bar */}
       <div className="flex items-center gap-3 sm:gap-4">
+        {user && <NotificationBell />}
         {/* User Profile Capsule */}
         {user && (
           <div className="flex items-center gap-2.5 sm:gap-3 border-l border-[#e4dfd5] pl-3 sm:pl-4">

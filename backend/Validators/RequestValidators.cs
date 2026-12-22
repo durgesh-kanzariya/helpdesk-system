@@ -33,6 +33,42 @@ public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProf
     }
 }
 
+public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(x => x.CurrentPassword).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8).MaximumLength(128)
+            .NotEqual(x => x.CurrentPassword)
+            .WithMessage("New password must be different from your current password.");
+    }
+}
+
+public sealed class ForgotPasswordRequestValidator : AbstractValidator<ForgotPasswordRequest>
+{
+    public ForgotPasswordRequestValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(320);
+    }
+}
+
+public sealed class ResetPasswordRequestValidator : AbstractValidator<ResetPasswordRequest>
+{
+    public ResetPasswordRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(512);
+        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8).MaximumLength(128);
+    }
+}
+
+public sealed class RefreshTokenRequestValidator : AbstractValidator<RefreshTokenRequest>
+{
+    public RefreshTokenRequestValidator()
+    {
+        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(512);
+    }
+}
+
 public sealed class AiAssistRequestValidator : AbstractValidator<HelpDeskSystem.Contracts.Ai.AiAssistRequest>
 {
     public AiAssistRequestValidator()
@@ -117,5 +153,36 @@ public sealed class UpdateUserRoleRequestValidator : AbstractValidator<UpdateUse
     {
         RuleFor(x => x.Role).NotEmpty().Must(r => Roles.All.Contains(r))
             .WithMessage("Role must be one of: Requester, Assignee, Admin.");
+    }
+}
+
+public sealed class BulkAssignRequestValidator : AbstractValidator<BulkAssignRequest>
+{
+    public BulkAssignRequestValidator()
+    {
+        RuleFor(x => x.TicketIds).NotEmpty().Must(ids => ids.Count <= 100)
+            .WithMessage("Select between 1 and 100 tickets.");
+    }
+}
+
+public sealed class BulkPriorityRequestValidator : AbstractValidator<BulkPriorityRequest>
+{
+    public BulkPriorityRequestValidator()
+    {
+        RuleFor(x => x.TicketIds).NotEmpty().Must(ids => ids.Count <= 100)
+            .WithMessage("Select between 1 and 100 tickets.");
+        RuleFor(x => x.Priority).NotEmpty().Must(p => Priorities.All.Contains(p))
+            .WithMessage("Priority must be one of: Critical, High, Medium, Low.");
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(1000);
+    }
+}
+
+public sealed class BulkArchiveRequestValidator : AbstractValidator<BulkArchiveRequest>
+{
+    public BulkArchiveRequestValidator()
+    {
+        RuleFor(x => x.TicketIds).NotEmpty().Must(ids => ids.Count <= 100)
+            .WithMessage("Select between 1 and 100 tickets.");
+        RuleFor(x => x.Reason).MaximumLength(1000).When(x => x.Reason is not null);
     }
 }

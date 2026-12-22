@@ -44,11 +44,13 @@ public static class ApplicationServiceExtensions
             options.UseNpgsql(connectionString));
 
         services.AddScoped<TicketQueryService>();
+        services.AddScoped<TicketAnalyticsService>();
         services.AddScoped<TicketCommandService>();
         services.AddScoped<TicketWorkflowService>();
         services.AddScoped<TicketCommentService>();
         services.AddScoped<TicketAttachmentService>();
         services.AddScoped<TicketNotificationHelper>();
+        services.AddScoped<NotificationService>();
         services.AddScoped<AutoAssignmentService>();
         services.AddScoped<IEmailNotificationService, SmtpEmailNotificationService>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

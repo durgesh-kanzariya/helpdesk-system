@@ -10,17 +10,17 @@ export const ticketKeys = {
   allTickets: (params?: TicketFilterParams) =>
     [...ticketKeys.all, 'admin-all', params ?? {}] as const,
   adminStats: () => [...ticketKeys.all, 'admin-stats'] as const,
-  myRequests: (userId?: number | null, page?: number, pageSize?: number) =>
+  myRequests: (userId?: number | null, page?: number, pageSize?: number, search?: string, status?: string) =>
     [
       ...ticketKeys.all,
       'my-requests',
-      { userId: userId ?? 0, page: page ?? 1, pageSize: pageSize ?? 25 },
+      { userId: userId ?? 0, page: page ?? 1, pageSize: pageSize ?? 25, search: search ?? '', status: status ?? '' },
     ] as const,
-  assignedToMe: (userId?: number | null, page?: number, pageSize?: number) =>
+  assignedToMe: (userId?: number | null, page?: number, pageSize?: number, search?: string, status?: string, overdueOnly?: boolean) =>
     [
       ...ticketKeys.all,
       'assigned-to-me',
-      { userId: userId ?? 0, page: page ?? 1, pageSize: pageSize ?? 25 },
+      { userId: userId ?? 0, page: page ?? 1, pageSize: pageSize ?? 25, search: search ?? '', status: status ?? '', overdueOnly: !!overdueOnly },
     ] as const,
   archived: (page?: number, pageSize?: number) =>
     [

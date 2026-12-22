@@ -1,3 +1,4 @@
+using System.Text;
 using HelpDeskSystem.Contracts;
 using HelpDeskSystem.Data;
 using HelpDeskSystem.Models;
@@ -21,8 +22,111 @@ public sealed class TicketQueryService(HelpDeskDbContext db)
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         bool archived,
+        CancellationToken ct,
+        string? search = null,
+        bool overdueOnly = false,
+        bool unassignedOnly = false,
+        bool safetyHazardOnly = false,
+        bool pendingApprovalOnly = false,
+        string? sortBy = null,
+        string? sortDir = null)
+    {
+        var q = BuildFilteredQuery(
+            actorId, admin, view, status, priority, categoryId, subCategoryId,
+            assigneeId, fromUtc, toUtc, archived, search, overdueOnly,
+            unassignedOnly, safetyHazardOnly, pendingApprovalOnly, sortBy, sortDir);
+
+        var total = await q.CountAsync(ct);
+        var rows = await q
+            .Include(t => t.CreatedByUser)
+            .Include(t => t.AssignedUser)
+            .Include(t => t.Category)
+            .Include(t => t.SubCategory)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return new(rows.Select(TicketMapper.ToResponse).ToList(), page, pageSize, total);
+    }
+
+    public async Task<string> ExportCsvAsync(
+        int actorId,
+        bool admin,
+        string? status,
+        string? priority,
+        int? categoryId,
+        int? subCategoryId,
+        int? assigneeId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        bool archived,
+        string? search,
+        bool overdueOnly,
+        bool unassignedOnly,
+        bool safetyHazardOnly,
+        bool pendingApprovalOnly,
+        string? sortBy,
+        string? sortDir,
         CancellationToken ct)
     {
+        var q = BuildFilteredQuery(
+            actorId, admin, null, status, priority, categoryId, subCategoryId,
+            assigneeId, fromUtc, toUtc, archived, search, overdueOnly,
+            unassignedOnly, safetyHazardOnly, pendingApprovalOnly, sortBy, sortDir);
+
+        var rows = await q
+            .Include(t => t.CreatedByUser)
+            .Include(t => t.AssignedUser)
+            .Include(t => t.Category)
+            .Include(t => t.SubCategory)
+            .Take(5000)
+            .ToListAsync(ct);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("ReferenceCode,Title,Status,Priority,SafetyHazard,Category,SubCategory,Requester,Assignee,DueAtUtc,Overdue,CreatedAtUtc,UpdatedAtUtc");
+        var now = DateTimeOffset.UtcNow;
+        foreach (var t in rows)
+        {
+            var isOverdue = t.Status != TicketStatuses.Resolved && t.DueAtUtc < now;
+            sb.Append(Csv(t.ReferenceCode)).Append(',')
+              .Append(Csv(t.Title)).Append(',')
+              .Append(Csv(t.Status)).Append(',')
+              .Append(Csv(t.Priority)).Append(',')
+              .Append(t.IsSafetyHazard ? "Yes" : "No").Append(',')
+              .Append(Csv(t.Category.Name)).Append(',')
+              .Append(Csv(t.SubCategory.Name)).Append(',')
+              .Append(Csv(t.CreatedByUser.Name)).Append(',')
+              .Append(Csv(t.AssignedUser?.Name ?? "Unassigned")).Append(',')
+              .Append(Csv(t.DueAtUtc.ToString("O"))).Append(',')
+              .Append(isOverdue ? "Yes" : "No").Append(',')
+              .Append(Csv(t.CreatedAtUtc.ToString("O"))).Append(',')
+              .Append(Csv(t.UpdatedAtUtc.ToString("O")))
+              .AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private IQueryable<Ticket> BuildFilteredQuery(
+        int actorId,
+        bool admin,
+        string? view,
+        string? status,
+        string? priority,
+        int? categoryId,
+        int? subCategoryId,
+        int? assigneeId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        bool archived,
+        string? search,
+        bool overdueOnly,
+        bool unassignedOnly,
+        bool safetyHazardOnly,
+        bool pendingApprovalOnly,
+        string? sortBy,
+        string? sortDir)
+    {
+        var now = DateTimeOffset.UtcNow;
         var q = db.Tickets.AsNoTracking().Where(t => archived ? t.ArchivedAtUtc != null : t.ArchivedAtUtc == null);
         if (!admin) q = q.Where(t => t.CreatedByUserId == actorId || t.AssignedUserId == actorId);
         if (view == "mine") q = q.Where(t => t.CreatedByUserId == actorId);
@@ -35,18 +139,52 @@ public sealed class TicketQueryService(HelpDeskDbContext db)
         if (fromUtc.HasValue) q = q.Where(t => t.CreatedAtUtc >= fromUtc);
         if (toUtc.HasValue) q = q.Where(t => t.CreatedAtUtc <= toUtc);
 
-        var total = await q.CountAsync(ct);
-        var rows = await q
-            .Include(t => t.CreatedByUser)
-            .Include(t => t.AssignedUser)
-            .Include(t => t.Category)
-            .Include(t => t.SubCategory)
-            .OrderByDescending(t => t.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        if (overdueOnly)
+            q = q.Where(t => t.Status != TicketStatuses.Resolved && t.DueAtUtc < now);
+        if (unassignedOnly)
+            q = q.Where(t => t.AssignedUserId == null && t.Status != TicketStatuses.Resolved);
+        if (safetyHazardOnly)
+            q = q.Where(t => t.IsSafetyHazard);
+        if (pendingApprovalOnly)
+            q = q.Where(t => t.Status == TicketStatuses.Blocked && t.BlockingReason == BlockingReasons.WaitingForApproval);
 
-        return new(rows.Select(TicketMapper.ToResponse).ToList(), page, pageSize, total);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            q = q.Where(t =>
+                t.ReferenceCode.ToLower().Contains(term) ||
+                t.Title.ToLower().Contains(term) ||
+                t.Description.ToLower().Contains(term));
+        }
+
+        var asc = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        return (sortBy?.ToLowerInvariant()) switch
+        {
+            "updatedat" => asc ? q.OrderBy(t => t.UpdatedAtUtc) : q.OrderByDescending(t => t.UpdatedAtUtc),
+            "dueat" => asc ? q.OrderBy(t => t.DueAtUtc) : q.OrderByDescending(t => t.DueAtUtc),
+            "status" => asc ? q.OrderBy(t => t.Status).ThenByDescending(t => t.CreatedAtUtc) : q.OrderByDescending(t => t.Status).ThenByDescending(t => t.CreatedAtUtc),
+            "priority" => asc
+                ? q.OrderBy(t => t.Priority == Priorities.Low ? 1 : t.Priority == Priorities.Medium ? 2 : t.Priority == Priorities.High ? 3 : 4)
+                    .ThenByDescending(t => t.CreatedAtUtc)
+                : q.OrderBy(t => t.Priority == Priorities.Critical ? 1 : t.Priority == Priorities.High ? 2 : t.Priority == Priorities.Medium ? 3 : 4)
+                    .ThenByDescending(t => t.CreatedAtUtc),
+            _ => asc ? q.OrderBy(t => t.CreatedAtUtc) : q.OrderByDescending(t => t.CreatedAtUtc)
+        };
+    }
+
+    private static string Csv(string? value)
+    {
+        var raw = value ?? "";
+        // Protect against spreadsheet formula injection.
+        if (raw.Length > 0 && raw[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            raw = $"'{raw}";
+        }
+        if (raw.Contains(',') || raw.Contains('"') || raw.Contains('\n') || raw.Contains('\r'))
+        {
+            return $"\"{raw.Replace("\"", "\"\"")}\"";
+        }
+        return raw;
     }
 
     public async Task<TicketResponse> GetAsync(int id, int actorId, bool admin, CancellationToken ct)

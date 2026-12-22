@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/common/Button';
@@ -9,16 +9,32 @@ import { TicketPriorityBadge } from '../../components/tickets/TicketPriorityBadg
 import { formatDate } from '../../utils/formatters';
 import { extractErrorMessage } from '../../utils/errorExtractor';
 import { useMyRequests } from '../../hooks/useTickets';
-import { TicketResponse } from '../../types';
-import { PlusCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { TicketResponse, TicketStatus } from '../../types';
+import { PlusCircle, AlertCircle, RefreshCw, Search } from 'lucide-react';
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Retrieve actual user tickets from the authenticated backend API
-  const { data, isLoading, isError, error, refetch } = useMyRequests(page, pageSize);
+  const { data, isLoading, isError, error, refetch } = useMyRequests(
+    page,
+    pageSize,
+    debouncedSearch || undefined,
+    statusFilter ? (statusFilter as TicketStatus) : undefined
+  );
 
   const columns: Column<TicketResponse>[] = [
     {
@@ -89,6 +105,32 @@ export const MyRequestsPage: React.FC = () => {
           </Button>
         }
       />
+
+      <div className="flex flex-col sm:flex-row gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by reference, title, or location..."
+            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          />
+        </div>
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">All Statuses</option>
+          <option value="New">New</option>
+          <option value="InProgress">In Progress</option>
+          <option value="Blocked">Blocked</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Reopened">Reopened</option>
+        </select>
+      </div>
 
       {isError ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-8 sm:p-12 text-center space-y-4">

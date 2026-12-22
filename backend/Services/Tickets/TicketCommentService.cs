@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HelpDeskSystem.Services;
 
-public sealed class TicketCommentService(HelpDeskDbContext db)
+public sealed class TicketCommentService(
+    HelpDeskDbContext db,
+    TicketNotificationHelper? notifications = null)
 {
     public async Task<IReadOnlyList<CommentResponse>> ListCommentsAsync(
         int ticketId,
@@ -61,11 +63,19 @@ public sealed class TicketCommentService(HelpDeskDbContext db)
         ticket.UpdatedAtUtc = now;
         await db.SaveChangesAsync(ct);
 
-        return await db.TicketComments.AsNoTracking()
+        var created = await db.TicketComments.AsNoTracking()
             .Where(c => c.Id == comment.Id)
             .Select(c => new CommentResponse(
                 c.Id, c.TicketId, c.AuthorUserId, c.AuthorUser.Name, c.AuthorUser.Email,
                 c.AuthorUser.Role, c.Body, c.IsInternal, c.CreatedAtUtc))
             .FirstAsync(ct);
+
+        if (notifications is not null)
+        {
+            await notifications.NotifyCommentAddedAsync(
+                ticket, actorId, created.AuthorName, body, request.IsInternal, ct);
+        }
+
+        return created;
     }
 }

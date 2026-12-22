@@ -1,239 +1,240 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Download, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
+import { Alert } from '../../components/common/Alert';
 import { DataTable, Column } from '../../components/common/DataTable';
 import { Pagination } from '../../components/common/Pagination';
-import { Button } from '../../components/common/Button';
-import { Select } from '../../components/common/Select';
 import { TicketStatusBadge } from '../../components/tickets/TicketStatusBadge';
 import { TicketPriorityBadge } from '../../components/tickets/TicketPriorityBadge';
+import { TicketsFilterBar, QuickFilter } from '../../components/tickets/TicketsFilterBar';
+import { BulkTicketActionBar } from '../../components/tickets/BulkTicketActionBar';
 import { formatDate } from '../../utils/formatters';
 import { extractErrorMessage } from '../../utils/errorExtractor';
 import { useAllTickets } from '../../hooks/useTickets';
 import { useCategories } from '../../hooks/useCatalog';
-import { TicketResponse, TicketStatus, TicketPriority, TicketFilterParams } from '../../types';
-import { Filter, RotateCcw, AlertCircle, RefreshCw } from 'lucide-react';
+import { useActiveAssignees } from '../../hooks/useUsers';
+import { ticketsApi } from '../../api/ticketsApi';
+import { ticketKeys } from '../../hooks/tickets/ticketKeys';
+import { BulkActionResult, TicketFilterParams, TicketPriority, TicketResponse, TicketStatus } from '../../types';
 
 export const AllTicketsPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  // 1. Pagination State
-  const [page, setPage] = useState<number>(1);
+  const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  const [sortOption, setSortOption] = useState('createdAt:desc');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [isBulkBusy, setIsBulkBusy] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [notice, setNotice] = useState<{ variant: 'success' | 'error'; message: string } | null>(null);
 
-  // 2. Server-side Filter States
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [priorityFilter, setPriorityFilter] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  // 3. Load categories for category filter dropdown
   const { data: categories = [] } = useCategories();
+  const { assignableEmployees } = useActiveAssignees();
+  const [sortBy, sortDir] = sortOption.split(':') as [TicketFilterParams['sortBy'], TicketFilterParams['sortDir']];
 
-  // 4. Build clean filter params (omitting empty/invalid filter values)
   const filterParams: TicketFilterParams = {
     page,
     pageSize,
-    status: statusFilter ? (statusFilter as TicketStatus) : undefined,
-    priority: priorityFilter ? (priorityFilter as TicketPriority) : undefined,
+    status: (statusFilter || undefined) as TicketStatus | undefined,
+    priority: (priorityFilter || undefined) as TicketPriority | undefined,
     categoryId: categoryFilter ? Number(categoryFilter) : undefined,
+    search: debouncedSearch || undefined,
+    overdueOnly: quickFilter === 'overdue' || undefined,
+    unassignedOnly: quickFilter === 'unassigned' || undefined,
+    safetyHazardOnly: quickFilter === 'safety' || undefined,
+    pendingApprovalOnly: quickFilter === 'approval' || undefined,
+    sortBy,
+    sortDir,
   };
 
-  // 5. Query live organizational tickets with filters and pagination
   const { data, isLoading, isError, error, refetch } = useAllTickets(filterParams);
+  const tickets = data?.items ?? [];
+  const allOnPageSelected = tickets.length > 0 && tickets.every((t) => selectedIds.includes(t.id));
+  const hasActiveFilters = Boolean(statusFilter || priorityFilter || categoryFilter || debouncedSearch || quickFilter !== 'all');
 
-  const hasActiveFilters = Boolean(statusFilter || priorityFilter || categoryFilter);
-
-  const handleResetFilters = () => {
+  const handleReset = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
     setStatusFilter('');
     setPriorityFilter('');
     setCategoryFilter('');
+    setQuickFilter('all');
+    setSortOption('createdAt:desc');
     setPage(1);
   };
 
-  const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setStatusFilter(e.target.value);
-    setPage(1);
+  const toggleSelect = (id: number) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+
+  const toggleSelectAllPage = () => {
+    if (allOnPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !tickets.some((t) => t.id === id)));
+    } else {
+      setSelectedIds(Array.from(new Set([...selectedIds, ...tickets.map((t) => t.id)])));
+    }
   };
 
-  const handlePriorityChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setPriorityFilter(e.target.value);
-    setPage(1);
+  const handleExport = async () => {
+    setNotice(null);
+    setIsExporting(true);
+    try {
+      await ticketsApi.exportCsv(filterParams);
+    } catch (err) {
+      setNotice({ variant: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setCategoryFilter(e.target.value);
-    setPage(1);
+  const runBulk = async (action: () => Promise<BulkActionResult>, label: string) => {
+    setNotice(null);
+    setIsBulkBusy(true);
+    try {
+      const res = await action();
+      await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+      setSelectedIds([]);
+      const msg = res.skippedCount > 0
+        ? `${label}: ${res.succeededCount} updated, ${res.skippedCount} skipped.`
+        : `${label}: ${res.succeededCount} ticket(s) updated.`;
+      setNotice({ variant: res.succeededCount > 0 ? 'success' : 'error', message: msg });
+    } catch (err) {
+      setNotice({ variant: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setIsBulkBusy(false);
+    }
   };
 
   const columns: Column<TicketResponse>[] = [
     {
-      header: 'Reference',
-      cell: (ticket) => (
-        <span className="font-mono text-sm font-medium text-slate-600">
-          {ticket.referenceCode || '—'}
-        </span>
+      header: (
+        <input type="checkbox" aria-label="Select all tickets on page" checked={allOnPageSelected} onChange={toggleSelectAllPage} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
       ),
-      className: 'w-36',
+      cell: (t) => (
+        <input type="checkbox" aria-label={`Select ${t.referenceCode}`} checked={selectedIds.includes(t.id)} onChange={(e) => { e.stopPropagation(); toggleSelect(t.id); }} onClick={(e) => e.stopPropagation()} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+      ),
+      className: 'w-10',
+    },
+    {
+      header: 'Reference',
+      cell: (t) => (
+        <div className="flex flex-col">
+          <span className="font-mono text-sm font-medium text-slate-600">{t.referenceCode || '—'}</span>
+          {t.isOverdue && <span className="text-[11px] font-semibold text-rose-600">Overdue</span>}
+        </div>
+      ),
+      className: 'w-32',
     },
     {
       header: 'Subject & Requester',
-      cell: (ticket) => (
+      cell: (t) => (
         <div>
-          <div className="font-medium text-slate-900 line-clamp-1">{ticket.title}</div>
+          <div className="font-medium text-slate-900 line-clamp-1">{t.title}</div>
           <div className="text-sm text-slate-500 mt-0.5">
-            By <span className="text-slate-700 font-medium">{ticket.createdByName}</span> &bull; {ticket.categoryName} &rsaquo; {ticket.subCategoryName}
+            By <span className="text-slate-700 font-medium">{t.createdByName}</span> &bull; {t.categoryName} &rsaquo; {t.subCategoryName}
           </div>
         </div>
       ),
     },
     {
       header: 'Assigned To',
-      cell: (ticket) => (
+      cell: (t) => (
         <span className="text-sm font-medium text-slate-700">
-          {ticket.assignedUserName || <span className="text-slate-400 italic font-normal">Unassigned</span>}
+          {t.assignedUserName || <span className="text-slate-400 italic font-normal">Unassigned</span>}
         </span>
       ),
     },
-    {
-      header: 'Status',
-      cell: (ticket) => <TicketStatusBadge status={ticket.status} />,
-      className: 'w-32',
-    },
-    {
-      header: 'Priority',
-      cell: (ticket) => <TicketPriorityBadge priority={ticket.priority} />,
-      className: 'w-28',
-    },
-    {
-      header: 'Created',
-      cell: (ticket) => (
-        <span className="text-sm text-slate-500">{formatDate(ticket.createdAtUtc)}</span>
-      ),
-      className: 'w-32',
-    },
-  ];
-
-  const statusOptions = [
-    { value: '', label: 'All Statuses' },
-    { value: 'New', label: 'New' },
-    { value: 'InProgress', label: 'In Progress' },
-    { value: 'Blocked', label: 'Blocked' },
-    { value: 'Resolved', label: 'Resolved' },
-    { value: 'Reopened', label: 'Reopened' },
-  ];
-
-  const priorityOptions = [
-    { value: '', label: 'All Priorities' },
-    { value: 'Critical', label: 'Critical' },
-    { value: 'High', label: 'High' },
-    { value: 'Medium', label: 'Medium' },
-    { value: 'Low', label: 'Low' },
+    { header: 'Status', cell: (t) => <TicketStatusBadge status={t.status} />, className: 'w-32' },
+    { header: 'Priority', cell: (t) => <TicketPriorityBadge priority={t.priority} />, className: 'w-28' },
+    { header: 'Created', cell: (t) => <span className="text-sm text-slate-500">{formatDate(t.createdAtUtc)}</span>, className: 'w-32' },
   ];
 
   const categoryOptions = [
     { value: '', label: 'All Categories' },
-    ...categories.map((c) => ({
-      value: String(c.id),
-      label: c.name,
-    })),
+    ...categories.map((c) => ({ value: String(c.id), label: c.name })),
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        breadcrumb="Administration Console / Queues"
-        title="All Organization Tickets"
-        description="Global view of all submitted technical tickets across corporate departments."
+        breadcrumb="Administration Console / Tickets"
+        title="All HelpDesk Tickets"
+        description="Search, filter, bulk-manage, and export organizational support tickets."
+        actions={
+          <Button data-testid="export-csv-btn" variant="outline" onClick={handleExport} isLoading={isExporting} leftIcon={<Download className="w-4 h-4" />}>
+            Export CSV
+          </Button>
+        }
       />
 
-      {/* Filter Toolbar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Filter className="w-4 h-4 text-slate-400" /> Filter Queue
-          </div>
-          {hasActiveFilters && (
-            <button
-              onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 font-medium transition-colors"
-            >
-              <RotateCcw className="w-3 h-3" /> Reset Filters
-            </button>
-          )}
-        </div>
+      {notice && <Alert variant={notice.variant} onClose={() => setNotice(null)}>{notice.message}</Alert>}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Select
-            options={statusOptions}
-            value={statusFilter}
-            onChange={handleStatusChange}
-            aria-label="Filter by Status"
-          />
-          <Select
-            options={priorityOptions}
-            value={priorityFilter}
-            onChange={handlePriorityChange}
-            aria-label="Filter by Priority"
-          />
-          <Select
-            options={categoryOptions}
-            value={categoryFilter}
-            onChange={handleCategoryChange}
-            aria-label="Filter by Category"
-          />
-        </div>
-      </div>
+      <TicketsFilterBar
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        statusFilter={statusFilter}
+        onStatusChange={(v) => { setStatusFilter(v); setPage(1); }}
+        priorityFilter={priorityFilter}
+        onPriorityChange={(v) => { setPriorityFilter(v); setPage(1); }}
+        categoryFilter={categoryFilter}
+        onCategoryChange={(v) => { setCategoryFilter(v); setPage(1); }}
+        sortOption={sortOption}
+        onSortChange={(v) => { setSortOption(v); setPage(1); }}
+        quickFilter={quickFilter}
+        onQuickFilterChange={(v) => { setQuickFilter(v); setPage(1); }}
+        categoryOptions={categoryOptions}
+        hasActiveFilters={hasActiveFilters}
+        onReset={handleReset}
+      />
 
-      {/* Main Queue Table & States */}
+      <BulkTicketActionBar
+        selectedCount={selectedIds.length}
+        assignees={assignableEmployees}
+        isBusy={isBulkBusy}
+        onAssign={(id) => runBulk(() => ticketsApi.bulkAssign(selectedIds, id), 'Bulk assign')}
+        onSetPriority={(p) => runBulk(() => ticketsApi.bulkPriority(selectedIds, p, 'Bulk priority update by Admin'), 'Bulk priority')}
+        onArchive={() => runBulk(() => ticketsApi.bulkArchive(selectedIds, 'Bulk archived by Admin'), 'Bulk archive')}
+        onClear={() => setSelectedIds([])}
+      />
+
       {isError ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-8 sm:p-12 text-center space-y-4">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 mb-2">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-rose-900 mb-1">
-              Failed to load organizational tickets
-            </h3>
-            <p className="text-sm text-rose-700 max-w-md mx-auto">
-              {extractErrorMessage(error)}
-            </p>
-          </div>
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              leftIcon={<RefreshCw className="w-4 h-4" />}
-              className="bg-white hover:bg-rose-50 border-rose-300 text-rose-800"
-            >
-              Retry
-            </Button>
-          </div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center space-y-3">
+          <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
+          <p className="text-sm text-rose-700">{extractErrorMessage(error)}</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()} leftIcon={<RefreshCw className="w-4 h-4" />}>
+            Retry
+          </Button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div>
           <DataTable
             columns={columns}
-            data={data?.items || []}
+            data={tickets}
             keyExtractor={(t) => t.id}
             isLoading={isLoading}
-            onRowClick={(ticket) => navigate(`/admin/tickets/${ticket.id}`)}
-            emptyTitle={
-              hasActiveFilters ? 'No tickets match your filters' : 'No organization tickets yet'
-            }
-            emptyDescription={
-              hasActiveFilters
-                ? 'No tickets match the selected status, priority, or category. Try clearing your filters.'
-                : 'No support requests have been submitted across departments yet.'
-            }
+            onRowClick={(t) => navigate(`/admin/tickets/${t.id}`)}
+            emptyTitle="No matching tickets"
+            emptyDescription="Try adjusting your search or filter criteria."
           />
           {data && data.total > 0 && (
-            <Pagination
-              currentPage={page}
-              pageSize={pageSize}
-              totalItems={data.total}
-              onPageChange={(newPage) => setPage(newPage)}
-            />
+            <Pagination currentPage={page} pageSize={pageSize} totalItems={data.total} onPageChange={setPage} />
           )}
         </div>
       )}
