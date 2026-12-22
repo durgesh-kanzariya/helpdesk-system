@@ -196,7 +196,11 @@ export const AllTicketsPage: React.FC = () => {
   const selectedCategory = categories.find((c) => String(c.id) === categoryFilter);
   const subCategoryOptions = [
     { value: '', label: 'All Subcategories' },
-    ...(selectedCategory?.subcategories || []).map((s) => ({ value: String(s.id), label: s.name })),
+    ...(selectedCategory
+      ? (selectedCategory.subcategories || []).map((s) => ({ value: String(s.id), label: s.name }))
+      : categories.flatMap((c) =>
+          (c.subcategories || []).map((s) => ({ value: String(s.id), label: `${c.name} › ${s.name}` }))
+        )),
   ];
 
   const assigneeOptions = [

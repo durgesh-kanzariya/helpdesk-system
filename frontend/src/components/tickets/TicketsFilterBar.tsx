@@ -124,7 +124,6 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
           value={subCategoryFilter}
           onChange={(e) => onSubCategoryChange(e.target.value)}
           options={subCategoryOptions}
-          disabled={!categoryFilter}
           aria-label="Filter by subcategory"
         />
       </div>
