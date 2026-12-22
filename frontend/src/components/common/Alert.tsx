@@ -19,20 +19,20 @@ export const Alert: React.FC<AlertProps> = ({
 }) => {
   const variants = {
     info: {
-      container: 'bg-blue-50 border-blue-200 text-blue-800',
-      icon: <Info className="w-5 h-5 text-blue-600 shrink-0" />,
+      container: 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-[#1e2730] dark:border-[#2e3d4c] dark:text-[#9ec3e6]',
+      icon: <Info className="w-5 h-5 text-blue-600 dark:text-[#7ab0e2] shrink-0" />,
     },
     success: {
-      container: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-      icon: <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />,
+      container: 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-[#1b2b22] dark:border-[#2a4636] dark:text-[#92d1ad]',
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-[#6dc492] shrink-0" />,
     },
     warning: {
-      container: 'bg-amber-50 border-amber-200 text-amber-800',
-      icon: <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />,
+      container: 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-[#312716] dark:border-[#4b3b20] dark:text-[#e6c17a]',
+      icon: <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-[#ddb25d] shrink-0" />,
     },
     error: {
-      container: 'bg-rose-50 border-rose-200 text-rose-800',
-      icon: <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />,
+      container: 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-800/70 dark:text-rose-200',
+      icon: <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />,
     },
   };
 

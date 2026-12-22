@@ -2,6 +2,7 @@ import React from 'react';
 import { Menu, LogOut, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { AuthUserResponse } from '../../types';
 import { Badge } from '../common/Badge';
+import { ThemeToggle } from '../common/ThemeToggle';
 import { NotificationBell } from './NotificationBell';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -49,6 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Right User & Actions Bar */}
       <div className="flex items-center gap-3 sm:gap-4">
+        <ThemeToggle />
         {user && <NotificationBell />}
         {/* User Profile Capsule */}
         {user && (

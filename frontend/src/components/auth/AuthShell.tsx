@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, LifeBuoy, MessageSquareText } from 'lucide-react';
+import { ThemeToggle } from '../common/ThemeToggle';
 
 interface AuthShellProps {
   title: string;
@@ -8,7 +9,10 @@ interface AuthShellProps {
 }
 
 export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, children }) => (
-  <div className="auth-page min-h-screen bg-[#fffefa] lg:grid lg:grid-cols-2">
+  <div className="auth-page relative min-h-screen bg-[#fffefa] lg:grid lg:grid-cols-2">
+    <div className="fixed top-4 right-4 z-40">
+      <ThemeToggle />
+    </div>
     <aside className="auth-story relative flex min-h-[190px] flex-col justify-between overflow-hidden px-6 py-6 text-[#28251f] sm:px-9 sm:py-8 lg:min-h-screen lg:px-12 lg:py-10 xl:px-16">
       <div className="relative z-10 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#a84f36] text-white">

@@ -78,7 +78,7 @@ export const NotificationBell: React.FC = () => {
                 type="button"
                 onClick={() => markAllMutation.mutate()}
                 disabled={markAllMutation.isPending}
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 dark:text-[#e5987e] dark:hover:text-[#f0b39e] cursor-pointer"
               >
                 <CheckCheck className="w-3.5 h-3.5" /> Mark all read
               </button>
@@ -99,7 +99,7 @@ export const NotificationBell: React.FC = () => {
                   type="button"
                   onClick={() => handleOpenNotification(item.id, item.ticketId, item.isRead)}
                   className={`w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer ${
-                    !item.isRead ? 'bg-blue-50/40' : ''
+                    !item.isRead ? 'bg-blue-50/40 dark:bg-[#3a221a]/40' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -107,7 +107,7 @@ export const NotificationBell: React.FC = () => {
                       {item.title}
                     </span>
                     {!item.isRead && (
-                      <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-600 shrink-0" />
+                      <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-600 dark:bg-[#c96a4e] shrink-0" />
                     )}
                   </div>
                   <p className="text-sm text-slate-600 mt-0.5 line-clamp-2">{item.message}</p>
