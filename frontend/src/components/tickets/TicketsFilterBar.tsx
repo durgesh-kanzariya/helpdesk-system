@@ -66,8 +66,7 @@ const QUICK_FILTERS: Array<{ key: QuickFilter; label: string }> = [
   { key: 'approval', label: 'Pending Approval' },
 ];
 
-const dateInputClass =
-  'w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] px-3 py-2.5 text-sm text-[#28251f] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15';
+const selectHeight = 'h-[42px] py-2';
 
 export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
   searchInput,
@@ -97,6 +96,7 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
   onReset,
 }) => (
   <div className="rounded-xl border border-[#e4dfd5] bg-[#fffefa] p-4 shadow-sm space-y-3">
+    {/* Row 1: Search + Status + Priority + Category + Subcategory */}
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
       <div className="relative sm:col-span-2 lg:col-span-4">
         <Search className="w-4 h-4 text-[#898278] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -105,27 +105,22 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
           data-testid="admin-ticket-search"
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search reference, title, or description..."
-          className="w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] pl-9 pr-3 py-2.5 text-sm text-[#28251f] placeholder:text-[#9c958b] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15"
+          placeholder="Search reference or title..."
+          className="h-[42px] w-full rounded-md border border-[#d8d2c8] bg-[#fffefa] pl-9 pr-3 text-sm text-[#28251f] placeholder:text-[#9c958b] focus:border-[#a84f36] focus:outline-none focus:ring-2 focus:ring-[#a84f36]/15"
         />
       </div>
       <div className="lg:col-span-2">
-        <Select value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} options={STATUS_OPTIONS} aria-label="Filter by status" />
+        <Select className={selectHeight} value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} options={STATUS_OPTIONS} aria-label="Filter by status" />
       </div>
       <div className="lg:col-span-2">
-        <Select value={priorityFilter} onChange={(e) => onPriorityChange(e.target.value)} options={PRIORITY_OPTIONS} aria-label="Filter by priority" />
+        <Select className={selectHeight} value={priorityFilter} onChange={(e) => onPriorityChange(e.target.value)} options={PRIORITY_OPTIONS} aria-label="Filter by priority" />
       </div>
       <div className="lg:col-span-2">
-        <Select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} options={categoryOptions} aria-label="Filter by category" />
+        <Select className={selectHeight} value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} options={categoryOptions} aria-label="Filter by category" />
       </div>
       <div className="lg:col-span-2">
-        <Select value={sortOption} onChange={(e) => onSortChange(e.target.value)} options={SORT_OPTIONS} aria-label="Sort tickets" />
-      </div>
-    </div>
-
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-      <div className="lg:col-span-3">
         <Select
+          className={selectHeight}
           value={subCategoryFilter}
           onChange={(e) => onSubCategoryChange(e.target.value)}
           options={subCategoryOptions}
@@ -133,38 +128,41 @@ export const TicketsFilterBar: React.FC<TicketsFilterBarProps> = ({
           aria-label="Filter by subcategory"
         />
       </div>
-      <div className="lg:col-span-3">
-        <Select
-          value={assigneeFilter}
-          onChange={(e) => onAssigneeChange(e.target.value)}
-          options={assigneeOptions}
-          aria-label="Filter by assignee"
-        />
+    </div>
+
+    {/* Row 2: Assignee + From Date + To Date + Sort */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+      <div className="lg:col-span-4">
+        <Select className={selectHeight} value={assigneeFilter} onChange={(e) => onAssigneeChange(e.target.value)} options={assigneeOptions} aria-label="Filter by assignee" />
       </div>
-      <div className="lg:col-span-3 flex items-center gap-2">
-        <span className="text-xs font-medium text-[#6d675e] shrink-0">From</span>
+      <div className="lg:col-span-3 flex h-[42px] items-center gap-2 rounded-md border border-[#d8d2c8] bg-[#fffefa] px-3 focus-within:border-[#a84f36] focus-within:ring-2 focus-within:ring-[#a84f36]/15">
+        <span className="text-xs font-medium text-[#898278] shrink-0">From</span>
         <input
           type="date"
           data-testid="filter-from-date"
           aria-label="Created from date"
           value={fromDate}
           onChange={(e) => onFromDateChange(e.target.value)}
-          className={dateInputClass}
+          className="w-full bg-transparent text-sm text-[#28251f] focus:outline-none"
         />
       </div>
-      <div className="lg:col-span-3 flex items-center gap-2">
-        <span className="text-xs font-medium text-[#6d675e] shrink-0">To</span>
+      <div className="lg:col-span-3 flex h-[42px] items-center gap-2 rounded-md border border-[#d8d2c8] bg-[#fffefa] px-3 focus-within:border-[#a84f36] focus-within:ring-2 focus-within:ring-[#a84f36]/15">
+        <span className="text-xs font-medium text-[#898278] shrink-0">To</span>
         <input
           type="date"
           data-testid="filter-to-date"
           aria-label="Created to date"
           value={toDate}
           onChange={(e) => onToDateChange(e.target.value)}
-          className={dateInputClass}
+          className="w-full bg-transparent text-sm text-[#28251f] focus:outline-none"
         />
+      </div>
+      <div className="lg:col-span-2">
+        <Select className={selectHeight} value={sortOption} onChange={(e) => onSortChange(e.target.value)} options={SORT_OPTIONS} aria-label="Sort tickets" />
       </div>
     </div>
 
+    {/* Row 3: Quick Filter Chips + Reset */}
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
       <div className="flex flex-wrap items-center gap-2">
         {QUICK_FILTERS.map((chip) => (
